@@ -1,0 +1,189 @@
+"use client";
+import { URL } from "@/constants";
+import { getLoggedUserToken, getMe, updateProfile } from "@/features/auth/services/auth-service";
+import { UserProfile } from "@/types/schema";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+export default function Profile() {
+    const [error, setError] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [file, setFile] = useState<File | null>(null);
+    const [user, setUser] = useState<UserProfile>({
+        id: "",
+        name: "",
+        email: "",
+        phone_number: "",
+        profile_picture_url: ""
+    });
+    const [preview, setPreview] = useState(user.profile_picture_url || "https://placehold.co/400");
+    const router = useRouter();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        async function fetchUser() {
+            try {
+                const data = await getMe();
+                console.log("Fetched user data:", JSON.stringify(data));
+                const profilePicture = (URL + data.profilePictureUrl.slice(22));
+                if (data.id) {
+                    setUser(oldUser => ({
+                        ...oldUser,
+                        id: data.id,
+                        name: data.username,
+                        email: data.email,
+                        phone_number: data.phoneNumber || "",
+                        profile_picture_url: profilePicture || ""
+                    }));
+                    setPreview(profilePicture || "https://placehold.co/200");
+                }
+            } catch (error) {
+                console.error("Failed to load user");
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        fetchUser();
+    }, []);
+
+    const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const objectUrl = URL.createObjectURL(file);
+        setPreview(objectUrl);
+
+        setUser(oldUser => ({
+            ...oldUser,
+            profile_picture_url: objectUrl
+        }));
+        setFile(file);
+
+        const formData = new FormData();
+        formData.append("file", file);
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setError("");
+        setIsLoading(true);
+
+        console.log("Submitting updated user:", user);
+
+        const formdata = new FormData();
+        formdata.append("email", user.email);
+        formdata.append("userName", user.name);
+        formdata.append("phoneNumber", user.phone_number);
+
+        if (file) {
+            formdata.append("profilePicture", file);
+        }
+
+        console.log("Form data entries:");
+        for (const pair of formdata.entries()) {
+            console.log(`${pair[0]}: ${pair[1]}`);
+        }
+
+        const token = await getLoggedUserToken();
+
+        console.log("Using token:", token);
+
+        try {
+            const result = await updateProfile(formdata);
+
+            if (result?.success) {
+                console.log("Profile updated!");
+                router.refresh();
+            } else {
+                if (result.message) {
+                    console.error("Server rejected:", result?.message);
+                    setError(result.message);
+                }
+            }
+        } catch (error) {
+            console.error("Unexpected error:", error);
+            setError("Something went wrong");
+        }
+
+        setIsLoading(false);
+    };
+
+    useEffect(() => {
+        console.log("User state changed: ", user);
+    }, [user.email, user.name, user.phone_number, user.profile_picture_url]);
+
+    return (
+        <div className="w-50 container text-center shadow-sm rounded p-3 mt-5">
+            <div className="position-relative">
+                <h1>Edit Profile</h1>
+                <Link className="btn btn-secondary btn-block position-absolute right-10 top-1" href="/profile/seeProfile">X</Link>
+            </div>
+            {isLoading ? (
+                <div className="spinner-border" role="status">
+                    <span className="visually-hidden">Loading...</span>
+                </div>
+            ) : (
+                <form onSubmit={handleSubmit}>
+                    {error && <div className="alert alert-danger">{error}</div>}
+                    <div className="d-flex flex-column align-items-center mb-4">
+                        <div
+                            className="position-relative"
+                            style={{ width: "150px", height: "150px", cursor: "pointer" }}
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            <img
+                                src={preview}
+                                alt="Profile Preview"
+                                className="rounded-circle w-100 h-100 object-fit-cover border"
+                            />
+
+                            <div className="position-absolute bottom-0 end-0 bg-primary text-white p-2 rounded-circle">
+                                <i className="bi bi-camera-fill"></i>
+                            </div>
+                        </div>
+                        <small className="text-muted mt-2">Click image to change</small>
+
+                        <input
+                            type="file"
+                            ref={fileInputRef}
+                            onChange={handleImageSelect}
+                            className="d-none"
+                            accept="image/png, image/jpeg"
+                        />
+                    </div>
+                    <div className="row mb-3 mt-3 text-center">
+                        <div className="col container">
+                            <label htmlFor="email" className="form-label">Email address</label>
+                            <input type="email" className="form-control" id="email" aria-describedby="emailHelp" value={user.email}
+                                onChange={e => setUser(oldUser => ({
+                                    ...oldUser, email: e.target.value
+                                }))}
+                            />
+                        </div>
+                        <div className="col container">
+                            <label htmlFor="username" className="form-label">Name</label>
+                            <input type="text" className="form-control" id="username" value={user.name}
+                                onChange={e => setUser(oldUser => ({
+                                    ...oldUser, name: e.target.value
+                                }))}
+                            />
+                        </div>
+                    </div>
+                    <div className="row mb-3 mt-3 text-center">
+                        <div className="col container">
+                            <label htmlFor="phone" className="form-label">Phone address</label>
+                            <input type="tel" className="form-control" id="phone" value={user.phone_number}
+                                onChange={e => setUser(oldUser => ({
+                                    ...oldUser, phone_number: e.target.value
+                                }))}
+                            />
+                        </div>
+                    </div>
+                    <button type="submit" className="btn btn-primary">Save profile</button>
+                </form>
+            )
+            }
+        </div >
+    )
+}

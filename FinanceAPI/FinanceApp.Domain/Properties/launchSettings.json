@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "FinanceApp.Domain": {
+      "commandName": "Project"
+    },
+    "Profile 1": {
+      "commandName": "Executable",
+      "executablePath": "D:\\Coding Projects\\FinanceProject\\FinanceAPI\\FinanceApp.API\\FinanceApp.API.csproj.user"
+    }
+  }
+}

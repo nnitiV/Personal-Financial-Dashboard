@@ -1,0 +1,75 @@
+import { CategoryCreation } from "@/app/dashboard/page";
+import { Dispatch, FormEvent, SetStateAction } from "react";
+
+interface CategoryModalProps {
+    error: string;
+    categoryCreation: CategoryCreation;
+    handleCategoryCreation: (e: FormEvent) => Promise<void>;
+    setCategoryCreation: Dispatch<SetStateAction<CategoryCreation>>;
+}
+
+export default function CategoryCreationModal({
+    error,
+    categoryCreation,
+    handleCategoryCreation,
+    setCategoryCreation
+}: CategoryModalProps) {
+    return (
+        <div className="modal fade" id="categoryModal" tabIndex={-1} aria-labelledby="categoryModalLabel" aria-hidden="true">
+            <div className="modal-dialog modal-dialog-centered">
+                <div className="modal-content">
+                    <div className="modal-header">
+                        <h1 className="modal-title fs-5" id="categoryModalLabel">Category creation</h1>
+                        <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div className="modal-body">
+                        {error &&
+                            <p className="text-danger bg-danger-subtle py-3 text-center rounded fw-bold">
+                                {error}
+                            </p>
+                        }
+                        <form id="create-category-form" onSubmit={e => handleCategoryCreation(e)}>
+                            <div className="mb-3">
+                                <label htmlFor="recipient-name" className="col-form-label">Category name:</label>
+                                <input type="text" className="form-control" id="recipient-name"
+                                    value={categoryCreation.name}
+                                    onChange={(e) => setCategoryCreation(prevCategory => ({
+                                        ...prevCategory,
+                                        name: e.target.value
+                                    }))}
+                                />
+                            </div>
+                            <div className="mb-3">
+                                <label htmlFor="message-text" className="col-form-label">Description:</label>
+                                <textarea className="form-control" id="exampleFormControlTextarea1" rows={3}
+                                    onChange={(e) => setCategoryCreation(prevCategory => ({
+                                        ...prevCategory,
+                                        description: String(e.target.value)
+                                    }))}
+                                ></textarea>
+                            </div>
+                            <div className="mb-3">
+                                <label htmlFor="message-text" className="col-form-label">Transaction Type:</label>
+                                <select className="form-select" aria-label="Default select example"
+                                    onChange={(e) => setCategoryCreation(prevCategory => ({
+                                        ...prevCategory,
+                                        transactionType: Number(e.target.value)
+                                    }))}
+                                    defaultValue={0}
+                                >
+                                    <option>Select Transaction Type</option>
+                                    <option value={1}>Income</option>
+                                    <option value={2}>Expense</option>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                    <div className="modal-footer">
+                        <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" className="btn btn-primary" form="create-category-form">Create Category</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}

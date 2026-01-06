@@ -1,0 +1,14 @@
+﻿using FinanceApp.Domain.Entities;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace FinanceApp.Application.Services
+{
+    public interface ITokenService
+    {
+        string GenerateToken(User user, DateTime expirationDate);
+    }
+}

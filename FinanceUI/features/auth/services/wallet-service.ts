@@ -142,3 +142,34 @@ export const updateTransaction = async (transaction: Transaction) => {
 
     return await res.json();
 }
+
+export const deleteWalletById = async (walletId: number) => {
+    const token = await getLoggedUserToken();
+    const res = await fetch(`${BASE_ROUTE_URL}/wallets/${walletId}`, {
+        method: "DELETE",
+        headers: {
+            "Authorization": `Bearer ${token}`
+        }
+    })
+
+    if (!res.ok) {
+        throw new Error(await res.text() || "Could not delete wallet.")
+    }
+
+    return await res.json();
+}
+export const deleteCategoryById = async (categoryId: number) => {
+    const token = await getLoggedUserToken();
+    const res = await fetch(`${BASE_ROUTE_URL}/categories/${categoryId}`, {
+        method: "DELETE",
+        headers: {
+            "Authorization": `Bearer ${token}`
+        }
+    })
+
+    if (!res.ok) {
+        throw new Error(await res.text() || "Could not delete category.")
+    }
+
+    return await res.json();
+}

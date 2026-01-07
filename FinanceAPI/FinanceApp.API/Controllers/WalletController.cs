@@ -1,6 +1,7 @@
 ﻿using FinanceApp.Application.Dto;
 using FinanceApp.Application.Interfaces;
 using FinanceApp.Domain.Entities;
+using FinanceApp.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +42,14 @@ namespace FinanceApp.API.Controllers
             };
             await _walletRepository.AddWalletAsync(wallet);
             return Ok(wallet);
+        }
+        [Authorize]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteCategory(int id)
+        {
+
+            await _walletRepository.DeleteWalletByIdAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier));
+            return Ok();
         }
     }
 }

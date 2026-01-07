@@ -49,6 +49,7 @@ export default function TransactionCreationModal({
                                         walletId: Number(e.target.value)
                                     }))}
                                     defaultValue={transactionCreation.walletId}
+                                    value={transactionCreation.walletId}
                                 >
                                     <option value={0}>Select wallet</option>
                                     {wallets.length > 0 &&
@@ -76,6 +77,7 @@ export default function TransactionCreationModal({
                                         categoryId: Number(e.target.value)
                                     }))}
                                     defaultValue={transactionCreation.categoryId}
+                                    value={transactionCreation.categoryId}
                                 >
                                     <option value={0}>Select category</option>
                                     {categories.length > 0 &&
@@ -101,6 +103,7 @@ export default function TransactionCreationModal({
                                             walletDestinationId: Number(e.target.value)
                                         }))}
                                         defaultValue={transactionCreation.walletDestinationId}
+                                        value={transactionCreation.walletDestinationId}
                                     >
                                         <option value={0}>Select wallet</option>
                                         {wallets.length > 0 &&
@@ -118,7 +121,7 @@ export default function TransactionCreationModal({
                     </div>
                     <div className="modal-footer">
                         <button type="button" className="btn btn-secondary" id="close-transaction-modal" data-bs-dismiss="modal">Close</button>
-                        <button type="submit" className="btn btn-primary" form="create-transaction-form">Create Transaction</button>
+                        <button type="submit" className="btn btn-primary" form="create-transaction-form" onClick={() => setHasDestination(false)}>Create Transaction</button>
                     </div>
                 </div>
             </div>

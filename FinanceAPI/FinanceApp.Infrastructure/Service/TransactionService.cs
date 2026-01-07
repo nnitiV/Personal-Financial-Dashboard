@@ -45,24 +45,28 @@ namespace FinanceApp.Infrastructure.Service
                 throw new ArgumentException("Invalid wallet.");
             }
 
-            if (category.TransactionType == TransactionType.Expense)
+            if (transaction.WalletDestinationId.HasValue && transaction.WalletDestinationId != 0)
             {
+                // TRANSFER MATH: Always Subtract from Source, Add to Dest
                 wallet.Balance -= transaction.Amount;
 
-                if (transaction.WalletDestinationId.HasValue && transaction.WalletDestinationId != 0)
-                {
-                    Wallet destinationWallet = await _walletRepository.GetWalletDestinationByIdAsync(transaction.WalletDestinationId.Value);
-                    if (destinationWallet == null)
-                    {
-                        throw new ArgumentException("Invalid destination wallet.");
-                    }
-                    destinationWallet.Balance += transaction.Amount;
-                    await _walletRepository.UpdateWalletAsync(destinationWallet);
-                }
+                Wallet destinationWallet = await _walletRepository.GetWalletDestinationByIdAsync(transaction.WalletDestinationId.Value);
+                if (destinationWallet == null) throw new ArgumentException("Invalid destination wallet.");
+
+                destinationWallet.Balance += transaction.Amount;
+                await _walletRepository.UpdateWalletAsync(destinationWallet);
             }
             else
             {
-                wallet.Balance += transaction.Amount;
+                // 2. STANDARD LOGIC (Only if NOT a transfer)
+                if (category.TransactionType == TransactionType.Expense)
+                {
+                    wallet.Balance -= transaction.Amount;
+                }
+                else // Income
+                {
+                    wallet.Balance += transaction.Amount;
+                }
             }
 
 

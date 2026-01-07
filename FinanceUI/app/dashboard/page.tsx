@@ -11,7 +11,7 @@ import {
     Tooltip,
     Legend,
 } from 'chart.js';
-import { addCategory, addTransaction, addWallet, deleteTransactionById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/wallet-service";
+import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/wallet-service";
 import WalletCreationModal from "@/components/dashboard/walletCreationModal";
 import CategoryCreationModal from "@/components/dashboard/categoryCreationModal";
 import TransactionCreationModal from "@/components/dashboard/transactionCreationModal";
@@ -103,7 +103,6 @@ type SortConfig = {
 export default function DashboardPage() {
     const [deletingTransaction, setDeletingTransaction] = useState<boolean>(false);
     const [updatingTransaction, setUpdatingTransaction] = useState<boolean>(false);
-    const [transactionIdToDelete, setTransactionIdToDelete] = useState<number>(0);
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: null, direction: 'asc' });
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [time, setTime] = useState<number | null>(null);
@@ -225,6 +224,7 @@ export default function DashboardPage() {
             setError((e as Error).message);
         }
     }
+
     const handleTransactionCreation = async (e: FormEvent) => {
         e.preventDefault();
         console.log("Started creation...");
@@ -243,16 +243,18 @@ export default function DashboardPage() {
             const result = await addTransaction(transactionCreation);
             if (result) {
                 console.log("Saved.");
-                const userTransactions = await getAllTransactions();
-                setTransactions(userTransactions);
+                const userTransactions: Transaction[] = await getAllTransactions();
+                const filteredList = userTransactions.filter(transaction =>
+                    transaction.walletId == wallet.id || transaction.walletDestinationId == wallet.id
+                );
+                setTransactions(filteredList);
+                document.getElementById('close-transaction-modal')?.click();
                 setTransactionCreation({
                     categoryId: 0,
                     walletId: 0,
                     amount: 0,
                     walletDestinationId: 0
                 });
-                // Optional: Close modal here
-                document.getElementById('close-transaction-modal')?.click();
             }
         } catch (e) {
             console.log("Error.");
@@ -266,10 +268,11 @@ export default function DashboardPage() {
         console.log(transactionToUpdate);
         try {
             await updateTransaction(transactionToUpdate);
-            let transactionsUpdated = transactions;
-            transactions[transactionsUpdated.findIndex(transaction => transaction.id == transactionToUpdate.id)] = transactionToUpdate;
-            setTransactions(transactions)
-            requestSort(null);
+            const updatedList = transactions.map(t =>
+                t.id === transactionToUpdate.id ? transactionToUpdate : t
+            );
+            setTransactions(updatedList);
+            // requestSort(null);
             document.getElementById("closeTransactionUpdateModal")?.click();
         } catch (error) {
             console.log(error);
@@ -291,25 +294,29 @@ export default function DashboardPage() {
     }
 
     useEffect(() => {
-        setIsLoading(true);
+        console.log("Loading data...")
         const getAllWallets = async () => {
+            setIsLoading(true);
             const userWallets: Wallet[] = await getAllWalletsFromUser();
             setWallet(userWallets[0]);
             setWallets(userWallets);
             const userTransactions: Transaction[] = await getAllTransactions();
-            userTransactions.filter(transaction => transaction.walletId != userWallets[0].id || transaction.walletDestinationId == userWallets[0].id)
-            setTransactions(userTransactions);
+            const filteredTransactions = userTransactions.filter(transaction => transaction.walletId != userWallets[0].id || transaction.walletDestinationId == userWallets[0].id)
+            setTransactions(filteredTransactions);
+            requestSort(null);
             const userCategories: Category[] = await getAllCategories();
             setCategories(userCategories);
+            setIsLoading(false);
         }
         getAllWallets();
-        setIsLoading(false);
     }, [])
 
     useEffect(() => {
         const filterTransactions = async () => {
             const userTransactions: Transaction[] = await getAllTransactions();
-            const filteredTransactions: Transaction[] = userTransactions.filter(transaction => transaction.walletId == wallet.id || transaction.walletDestinationId == wallet.id)
+            console.log(wallet.id);
+            const filteredTransactions: Transaction[] =
+                userTransactions.filter(transaction => transaction.walletId == wallet.id || transaction.walletDestinationId == wallet.id);
             setTransactions(filteredTransactions);
         }
         filterTransactions();
@@ -332,16 +339,54 @@ export default function DashboardPage() {
     }, [time])
 
     const categoriesWithTotals: Category[] = useMemo(() => {
-        const totalsMap = transactions.reduce((acc, t) => {
-            const id = t.categoryId;
-            acc[id] = (acc[id] || 0) + t.amount;
-            return acc;
+
+        // 1. Calculate totals using a readable Reduce function
+        const totalsMap = transactions.reduce((runningTotals, transaction) => {
+            const categoryId = transaction.categoryId;
+            const category = categories.find(c => c.id === categoryId);
+
+            // Initialize the total for this category if it doesn't exist yet
+            if (!runningTotals[categoryId]) {
+                runningTotals[categoryId] = 0;
+            }
+
+            // --- TRANSFER LOGIC ---
+            const isTransfer = !!transaction.walletDestinationId && transaction.walletDestinationId !== 0;
+            const isReceiver = isTransfer && transaction.walletDestinationId === wallet.id;
+
+            // Determine if money is entering or leaving the wallet
+            // Inflow: I am the Receiver OR it is a standard Income (Type 1)
+            // Outflow: I am the Sender OR it is a standard Expense (Type 2)
+            const isInflow = isReceiver || (!isTransfer && category?.transactionType === 1);
+            const isOutflow = !isReceiver || (!isTransfer && category?.transactionType === 2);
+
+            if (category) {
+                if (category.transactionType === 1) {
+                    // INCOME CATEGORY:
+                    // Add Inflows, Subtract Outflows
+                    if (isInflow) runningTotals[categoryId] += transaction.amount;
+                    else runningTotals[categoryId] -= transaction.amount;
+                } else {
+                    // EXPENSE CATEGORY:
+                    // Add Outflows (Cost increases), Subtract Inflows (Refunds)
+                    if (isOutflow) runningTotals[categoryId] += transaction.amount;
+                    else runningTotals[categoryId] -= transaction.amount;
+                }
+            } else {
+                // Fallback if category is missing (just add it)
+                runningTotals[categoryId] += transaction.amount;
+            }
+
+            return runningTotals;
         }, {} as Record<number, number>);
-        return categories.map(cat => ({
-            ...cat,
-            total: totalsMap[cat.id] || 0
+
+        // 2. Map the totals back to the category objects
+        return categories.map(category => ({
+            ...category,
+            total: totalsMap[category.id] || 0
         }));
-    }, [categories, transactions]);
+
+    }, [categories, transactions, wallet.id]);
 
     const chartData = useMemo(() => {
         const today = new Date();
@@ -349,11 +394,9 @@ export default function DashboardPage() {
         const incomeTotals = new Array(12).fill(0);
         const expenseTotals = new Array(12).fill(0);
 
-        // 1. Generate Labels for the last 12 months (Left = Oldest, Right = Newest)
-        // We loop 11 down to 0 so the chart goes from [11 months ago] -> [Today]
+        // 1. Generate Labels (Same as before)
         for (let i = 11; i >= 0; i--) {
             const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-            // Creates labels like "Jan", "Feb" (or "Jan 24" if you want)
             labels.push(d.toLocaleString('en-US', { month: 'short' }));
         }
 
@@ -361,47 +404,63 @@ export default function DashboardPage() {
             const tDate = new Date(t.date);
 
             // 2. Calculate "Months Ago"
-            // This math handles different years correctly (e.g. Dec 2025 vs Jan 2026)
             const monthsAgo = (today.getFullYear() - tDate.getFullYear()) * 12 +
                 (today.getMonth() - tDate.getMonth());
 
             // 3. Only include transactions from 0 to 11 months ago
             if (monthsAgo >= 0 && monthsAgo < 12) {
-                // Map "0 months ago" (Today) to index 11 (End of chart)
-                // Map "11 months ago" to index 0 (Start of chart)
                 const index = 11 - monthsAgo;
 
-                const category = categories.find(c => c.id === t.categoryId);
-                if (category) {
-                    if (category.transactionType === 1) {
+                // Check if it is a Transfer
+                const isTransfer = t.walletDestinationId && t.walletDestinationId !== 0;
+
+                if (isTransfer) {
+                    // SCENARIO A: Viewing "All Wallets" (wallet.id === 0)
+                    // We IGNORE transfers because money didn't leave your possession.
+                    // It prevents "Fake Income" or "Fake Expense" spikes.
+                    if (wallet.id === 0) return;
+
+                    // SCENARIO B: Viewing Specific Wallet
+                    if (t.walletDestinationId === wallet.id) {
+                        // I am the Receiver -> Treat as INCOME (Green)
                         incomeTotals[index] += t.amount;
-                    } else if (category.transactionType === 2) {
+                    } else {
+                        // I am the Sender -> Treat as EXPENSE (Red)
                         expenseTotals[index] += t.amount;
+                    }
+                }
+                else {
+                    // SCENARIO C: Standard Income/Expense
+                    const category = categories.find(c => c.id === t.categoryId);
+                    if (category) {
+                        if (category.transactionType === 1) {
+                            incomeTotals[index] += t.amount;
+                        } else if (category.transactionType === 2) {
+                            expenseTotals[index] += t.amount;
+                        }
                     }
                 }
             }
         });
 
         return {
-            labels, // 👈 Now dynamic!
+            labels,
             datasets: [
                 {
                     label: 'Income',
                     data: incomeTotals,
                     backgroundColor: 'rgba(75, 192, 192, 0.6)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
                     borderRadius: 4,
                 },
                 {
                     label: 'Expense',
                     data: expenseTotals,
                     backgroundColor: 'rgba(255, 99, 132, 0.6)',
-                    borderColor: 'rgba(255, 99, 132, 1)',
                     borderRadius: 4,
                 },
             ],
         };
-    }, [transactions, categories]);
+    }, [transactions, categories, wallet.id]); // 👈 IMPORTANT: Add 'wallet.id' to dependencies!
 
     return (<>
         <div style={{ "width": "90vw", "marginLeft": "auto", "marginRight": "auto" }} >
@@ -446,11 +505,22 @@ export default function DashboardPage() {
                                             {categoriesWithTotals.map(category => (
                                                 <div className="card mr-3" style={{ width: "20vw" }} key={category.id}>
                                                     <div className="card-body">
-                                                        <h5 className="card-title">{category.name}</h5>
+                                                        <h5 className="card-title">
+                                                            {category.name}
+                                                            <i className="bi bi-trash ms-1 text-danger" role="button" onClick={() => deleteCategoryById(category.id)}></i>
+                                                        </h5>
                                                         <p className="card-text">Type: {category.transactionType === 1 ? "Income" : "Expense"}</p>
-                                                        <p className="card-text fw-bold text-success">
-                                                            ${category.total.toFixed(2)}
-                                                        </p>
+                                                        {
+                                                            category.transactionType == 1
+                                                                ?
+                                                                <p className="card-text fw-bold text-success">
+                                                                    ${category.total.toFixed(2)}
+                                                                </p>
+                                                                :
+                                                                <p className="card-text fw-bold text-danger">
+                                                                    ${category.total.toFixed(2)}
+                                                                </p>
+                                                        }
                                                     </div>
                                                 </div>
                                             ))}
@@ -525,7 +595,6 @@ export default function DashboardPage() {
                                                         </div>
                                                     </div>
                                                     <div className="table-responsive">
-                                                        <p className="fs-5 fw-bold text-danger">Click the row to update or delete it.</p>
                                                         <table className="table table-hover">
                                                             <thead>
                                                                 <tr>
@@ -548,20 +617,65 @@ export default function DashboardPage() {
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="table-group-divider">
-                                                                {sortedTransactions.map(transaction => (
-                                                                    <tr key={transaction.id}
-                                                                        onClick={() => setTransactionToUpdate(transaction)}
-                                                                        data-bs-toggle="modal"
-                                                                        data-bs-target="#transactionUpdateModal"
-                                                                    >
-                                                                        <td>{transaction.id}</td>
-                                                                        <td>${transaction.amount.toFixed(2)}</td>
-                                                                        <td>{categories.find(c => c.id == transaction.categoryId)?.name}</td>
-                                                                        <td>{wallets.find(w => w.id == transaction.walletId)?.name}</td>
-                                                                        <td>{wallets.find(w => w.id == transaction.walletDestinationId)?.name || "-"}</td>
-                                                                        <td>{new Date(transaction.date).toLocaleDateString("en-US")}</td>
-                                                                    </tr>
-                                                                ))}
+                                                                {sortedTransactions.map(transaction => {
+                                                                    const category = categories.find(c => c.id === transaction.categoryId);
+
+                                                                    // 1. Is this a Transfer? (Does it have a destination?)
+                                                                    const isTransfer = !!transaction.walletDestinationId && transaction.walletDestinationId !== 0;
+
+                                                                    // 2. Logic to decide Green vs Red
+                                                                    let isPositive = false; // Default to Red (Expense/Sending)
+
+                                                                    if (isTransfer) {
+                                                                        // TRANSFER LOGIC:
+                                                                        // If I am the Destination, it's positive (Green).
+                                                                        // If I am the Sender (walletId), it's negative (Red).
+                                                                        if (wallet.id === transaction.walletDestinationId) {
+                                                                            isPositive = true;
+                                                                        }
+                                                                    } else {
+                                                                        // STANDARD LOGIC:
+                                                                        // Income (Type 1) is Green. Expense (Type 2) is Red.
+                                                                        if (category?.transactionType === 1) {
+                                                                            isPositive = true;
+                                                                        }
+                                                                    }
+
+                                                                    return (
+                                                                        <tr key={transaction.id}>
+                                                                            <td className="ps-4 text-muted small">{transaction.id}</td>
+
+                                                                            {/* 3. Apply the Color and Sign */}
+                                                                            <td className={`fw-bold ${isPositive ? 'text-success' : 'text-danger'}`}>
+                                                                                {isPositive ? '+' : '-'}
+                                                                                ${transaction.amount}
+                                                                            </td>
+
+                                                                            <td>
+                                                                                {/* 4. Show "Transfer" badge if it is one */}
+                                                                                {isTransfer ? (
+                                                                                    <span className="badge bg-info text-dark">
+                                                                                        <i className="bi bi-arrow-left-right me-1"></i> Transfer
+                                                                                    </span>
+                                                                                ) : (
+                                                                                    <span className="badge bg-light text-dark border">
+                                                                                        {category?.name || "Unknown"}
+                                                                                    </span>
+                                                                                )}
+                                                                            </td>
+
+                                                                            <td>{wallets.find(w => w.id === transaction.walletId)?.name}</td>
+                                                                            <td>{wallets.find(w => w.id === transaction.walletDestinationId)?.name || "-"}</td>
+                                                                            <td>{new Date(transaction.date).toLocaleDateString("en-US")}</td>
+                                                                            <td
+                                                                                onClick={() => setTransactionToUpdate(transaction)}
+                                                                                data-bs-toggle="modal"
+                                                                                data-bs-target="#transactionUpdateModal"
+                                                                                role="button"
+                                                                            ><i className="bi bi-pencil-square"></i></td>
+                                                                        </tr>
+                                                                    );
+                                                                })}
                                                             </tbody>
                                                         </table>
                                                     </div>

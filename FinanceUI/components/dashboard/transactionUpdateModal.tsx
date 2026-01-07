@@ -67,6 +67,7 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                         walletId: Number(e.target.value)
                                     }))}
                                     defaultValue={transactionToUpdate.walletId}
+                                    value={transactionToUpdate.walletId}
                                 >
                                     <option value={0} >Select wallet</option>
                                     {wallets.length > 0 &&
@@ -100,6 +101,7 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                             walletDestinationId: Number(e.target.value)
                                         }))}
                                         defaultValue={transactionToUpdate.walletDestinationId}
+                                        value={transactionToUpdate.walletDestinationId}
                                     >
                                         <option value={0}>Select wallet</option>
                                         {wallets.length > 0 &&

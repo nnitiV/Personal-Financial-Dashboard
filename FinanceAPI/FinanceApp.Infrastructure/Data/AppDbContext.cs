@@ -20,7 +20,7 @@ namespace FinanceApp.Infrastructure.Data
             modelBuilder.Entity<Wallet>().HasOne<User>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
             modelBuilder.Entity<Category>().HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
             modelBuilder.Entity<Transaction>().HasOne<Wallet>().WithMany().HasForeignKey(t => t.WalletId).OnDelete(DeleteBehavior.Cascade);
-            modelBuilder.Entity<Transaction>().HasOne<Category>().WithMany().HasForeignKey(t => t.CategoryId).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<Transaction>().HasOne<Category>().WithMany().HasForeignKey(t => t.CategoryId).OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

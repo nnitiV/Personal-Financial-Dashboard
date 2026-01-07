@@ -1,5 +1,6 @@
 ﻿using FinanceApp.Application.Interfaces;
 using FinanceApp.Domain.Entities;
+using FinanceApp.Domain.Enum;
 using FinanceApp.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -25,8 +26,42 @@ namespace FinanceApp.Infrastructure.Repositories
 
         public async Task DeleteCategoryByIdAsync(int categoryId, string userid)
         {
-            await _context.Categories.Where(c => c.Id == categoryId && c.UserId == userid)
-                .ExecuteDeleteAsync();
+            // 1. Get the category first (to check ownership and Type)
+            var category = await _context.Categories
+                .FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userid);
+
+            if (category == null) return;
+
+            // 2. Fetch the transactions manually
+            // Since 'Category' doesn't have a list, we ask the Transactions table directly
+            var transactionsToDelete = await _context.Transactions
+                .Where(t => t.CategoryId == categoryId)
+                .ToListAsync();
+
+            // 3. Loop to fix Wallet Balances
+            foreach (var transaction in transactionsToDelete)
+            {
+                var wallet = await _context.Wallets.FindAsync(transaction.WalletId);
+
+                if (wallet != null)
+                {
+                    // REVERSE the logic to Refund:
+                    if (category.TransactionType == TransactionType.Expense)
+                    {
+                        wallet.Balance += transaction.Amount; // Give money back
+                    }
+                    else
+                    {
+                        wallet.Balance -= transaction.Amount; // Remove earned money
+                    }
+                }
+            }
+
+            // 4. Delete the Category
+            // Because your DB has Cascade Delete, this will also wipe the transactions from the DB.
+            _context.Categories.Remove(category);
+
+            await _context.SaveChangesAsync();
         }
 
         public async Task<List<Category>> GetAllCategoriesAsync(string userId)

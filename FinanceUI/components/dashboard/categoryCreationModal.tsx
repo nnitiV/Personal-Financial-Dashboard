@@ -56,6 +56,7 @@ export default function CategoryCreationModal({
                                         transactionType: Number(e.target.value)
                                     }))}
                                     defaultValue={0}
+                                    value={0}
                                 >
                                     <option>Select Transaction Type</option>
                                     <option value={1}>Income</option>

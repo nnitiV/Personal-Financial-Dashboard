@@ -48,6 +48,14 @@ namespace FinanceApp.API.Controllers
             return Ok(category);
         }
 
+        [Authorize]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteCategory(int id)
+        {
+
+            await _categoryRepository.DeleteCategoryByIdAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier));
+            return Ok();
+        }
        
     }
 }

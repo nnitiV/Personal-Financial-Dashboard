@@ -7,5 +7,7 @@ namespace FinanceApp.Application.Services
         Task<Transaction> MakeTransactionAsync(Transaction transaction, string loggedUserId);
         Task<List<Transaction>> GetTransactionsAsync(string loggedUserId);
         Task<bool> DeleteTransactionById(string loggedUserId, int transactionId);
+
+        Task UpdateTransactionAsync(Transaction transaction, string loggedUserId);
     }
 }

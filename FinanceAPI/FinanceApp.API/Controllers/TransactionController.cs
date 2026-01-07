@@ -36,6 +36,37 @@ namespace FinanceApp.API.Controllers
             return Ok(transactions);
         }
         [Authorize]
+        [HttpPut]
+        public async Task<IActionResult> UpdateTransactionAsync([FromBody] TransactionUpdateRequestDto transactionToUpdateDto)
+        {
+            if (transactionToUpdateDto.CategoryId == null || transactionToUpdateDto.WalletId == null)
+            {
+                return BadRequest("Category ID & Wallet ID are required.");
+            }
+
+            User user = await _userManager.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier));
+            int categoryId = transactionToUpdateDto.CategoryId.Value, walletId = transactionToUpdateDto.WalletId.Value;
+            Wallet wallet = await _walletRepository.GetWalletByIdAsync(walletId, user.Id);
+            Category category = await _categoryRepository.GetCategoryByIdAsync(categoryId, user.Id);
+
+            Transaction transaction = new Transaction
+            {
+                CategoryId = transactionToUpdateDto.CategoryId,
+                Category = category,
+                Amount = transactionToUpdateDto.Amount,
+                UserId = transactionToUpdateDto.UserId,
+                User = user,
+                Date = transactionToUpdateDto.Date,
+                WalletId = transactionToUpdateDto.WalletId,
+                Wallet = wallet,
+                WalletDestinationId = transactionToUpdateDto.WalletDestinationId
+            };
+
+            await _transactionService.UpdateTransactionAsync(transaction, user.Id);
+
+            return Ok(transaction);
+        }
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> AddTransactionPost([FromBody] TransactionRequestDto transactionRequestDto)
         {

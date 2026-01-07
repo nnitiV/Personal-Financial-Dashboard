@@ -77,5 +77,10 @@ namespace FinanceApp.Infrastructure.Service
             await _transactionRepository.DeleteTransactionByIdAsync(transactionId, loggedUserId);
             return true;
         }
+
+        public async Task UpdateTransactionAsync(Transaction transaction, string loggedUserId)
+        {
+            await _transactionRepository.UpdateTransactionAsync(transaction);
+        }
     }
 }

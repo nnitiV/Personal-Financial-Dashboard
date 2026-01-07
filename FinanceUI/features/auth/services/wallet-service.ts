@@ -1,6 +1,6 @@
 import { BASE_ROUTE_URL, URL } from "@/constants"
 import { getLoggedUserToken } from "./auth-service";
-import { TransactionCreation } from "@/app/dashboard/page";
+import { Transaction, TransactionCreation } from "@/app/dashboard/page";
 
 export const addWallet = async (wallet: { name: string, balance: number }) => {
     const token = await getLoggedUserToken();
@@ -120,6 +120,24 @@ export const deleteTransactionById = async (transactionId: number) => {
 
     if (!res.ok) {
         throw new Error(await res.text() || 'Error deleting transaction.');
+    }
+
+    return await res.json();
+}
+
+export const updateTransaction = async (transaction: Transaction) => {
+    const token = await getLoggedUserToken();
+    const res = await fetch(`${BASE_ROUTE_URL}/transactions`, {
+        method: "PUT",
+        body: JSON.stringify(transaction),
+        headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+        }
+    })
+
+    if (!res.ok) {
+        throw new Error(await res.text() || "Error updating transaction.");
     }
 
     return await res.json();

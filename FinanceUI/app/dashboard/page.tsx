@@ -11,11 +11,11 @@ import {
     Tooltip,
     Legend,
 } from 'chart.js';
-import { addCategory, addTransaction, addWallet, deleteTransactionById, getAllCategories, getAllTransactions, getAllWalletsFromUser } from "@/features/auth/services/wallet-service";
+import { addCategory, addTransaction, addWallet, deleteTransactionById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/wallet-service";
 import WalletCreationModal from "@/components/dashboard/walletCreationModal";
 import CategoryCreationModal from "@/components/dashboard/categoryCreationModal";
 import TransactionCreationModal from "@/components/dashboard/transactionCreationModal";
-import { DeleteTransactionModal } from "@/components/dashboard/deleteTransactionModal";
+import { TransactionUpdateModal } from "@/components/dashboard/transactionUpdateModal";
 import Link from "next/link";
 ChartJS.register(
     CategoryScale,
@@ -102,6 +102,7 @@ type SortConfig = {
 };
 export default function DashboardPage() {
     const [deletingTransaction, setDeletingTransaction] = useState<boolean>(false);
+    const [updatingTransaction, setUpdatingTransaction] = useState<boolean>(false);
     const [transactionIdToDelete, setTransactionIdToDelete] = useState<number>(0);
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: null, direction: 'asc' });
     const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -113,6 +114,15 @@ export default function DashboardPage() {
         balance: 0
     });
     const [error, setError] = useState<string>("");
+    const [transactionToUpdate, setTransactionToUpdate] = useState<Transaction>({
+        categoryId: 0,
+        walletId: 0,
+        amount: 0,
+        walletDestinationId: 0,
+        id: 0,
+        date: new Date(),
+        userId: ""
+    });
     const [wallets, setWallets] = useState<Wallet[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -131,6 +141,7 @@ export default function DashboardPage() {
         amount: 0,
         walletDestinationId: 0
     });
+
     const sortedTransactions = useMemo(() => {
         let sortableItems = [...transactions];
 
@@ -170,8 +181,9 @@ export default function DashboardPage() {
         }
         return sortableItems;
     }, [transactions, sortConfig, categories, wallets]);
+
     // Helper to trigger the sort
-    const requestSort = (key: keyof Transaction) => {
+    const requestSort = (key: keyof Transaction | null) => {
         let direction: 'asc' | 'desc' = 'asc';
         if (sortConfig.key === key && sortConfig.direction === 'asc') {
             direction = 'desc';
@@ -181,8 +193,6 @@ export default function DashboardPage() {
     const handleWalletCreation = async (e: FormEvent) => {
         e.preventDefault();
         setError("");
-        console.log("Teste")
-        console.log("Creating wallet with:", walletCreation.name, walletCreation.balance);
         if (!walletCreation.name || walletCreation.name.length <= 2) {
             setError("Please, set a valid wallet name bigger than 2 character.");
             return;
@@ -250,13 +260,30 @@ export default function DashboardPage() {
         }
     }
 
+    const sendTransactionToUpdate = async (e: FormEvent) => {
+        setUpdatingTransaction(true);
+        console.log("Updating transaction...");
+        console.log(transactionToUpdate);
+        try {
+            await updateTransaction(transactionToUpdate);
+            let transactionsUpdated = transactions;
+            transactions[transactionsUpdated.findIndex(transaction => transaction.id == transactionToUpdate.id)] = transactionToUpdate;
+            setTransactions(transactions)
+            requestSort(null);
+            document.getElementById("closeTransactionUpdateModal")?.click();
+        } catch (error) {
+            console.log(error);
+        }
+        setUpdatingTransaction(false);
+    };
+
     const deleteTransactionRow = async (transactionId: number) => {
         setDeletingTransaction(true);
         console.log("Deleting transaction id " + transactionId);
         try {
             await deleteTransactionById(transactionId);
             setTransactions(transactions.filter(transaction => transaction.id != transactionId));
-            document.getElementById("closeTransactionDeletionModal")?.click();
+            document.getElementById("closeTransactionUpdateModal")?.click();
         } catch (error) {
             console.log(error);
         }
@@ -317,37 +344,60 @@ export default function DashboardPage() {
     }, [categories, transactions]);
 
     const chartData = useMemo(() => {
+        const today = new Date();
+        const labels: string[] = [];
         const incomeTotals = new Array(12).fill(0);
         const expenseTotals = new Array(12).fill(0);
 
+        // 1. Generate Labels for the last 12 months (Left = Oldest, Right = Newest)
+        // We loop 11 down to 0 so the chart goes from [11 months ago] -> [Today]
+        for (let i = 11; i >= 0; i--) {
+            const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+            // Creates labels like "Jan", "Feb" (or "Jan 24" if you want)
+            labels.push(d.toLocaleString('en-US', { month: 'short' }));
+        }
+
         transactions.forEach(t => {
-            const date = new Date(t.date);
-            const monthIndex = date.getMonth();
-            const category = categories.find(c => c.id === t.categoryId);
-            if (category) {
-                if (category.transactionType === 1) {
-                    incomeTotals[monthIndex] += t.amount;
-                } else if (category.transactionType === 2) {
-                    expenseTotals[monthIndex] += t.amount;
+            const tDate = new Date(t.date);
+
+            // 2. Calculate "Months Ago"
+            // This math handles different years correctly (e.g. Dec 2025 vs Jan 2026)
+            const monthsAgo = (today.getFullYear() - tDate.getFullYear()) * 12 +
+                (today.getMonth() - tDate.getMonth());
+
+            // 3. Only include transactions from 0 to 11 months ago
+            if (monthsAgo >= 0 && monthsAgo < 12) {
+                // Map "0 months ago" (Today) to index 11 (End of chart)
+                // Map "11 months ago" to index 0 (Start of chart)
+                const index = 11 - monthsAgo;
+
+                const category = categories.find(c => c.id === t.categoryId);
+                if (category) {
+                    if (category.transactionType === 1) {
+                        incomeTotals[index] += t.amount;
+                    } else if (category.transactionType === 2) {
+                        expenseTotals[index] += t.amount;
+                    }
                 }
             }
         });
+
         return {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+            labels, // 👈 Now dynamic!
             datasets: [
                 {
                     label: 'Income',
                     data: incomeTotals,
                     backgroundColor: 'rgba(75, 192, 192, 0.6)',
                     borderColor: 'rgba(75, 192, 192, 1)',
-                    borderWidth: 1,
+                    borderRadius: 4,
                 },
                 {
                     label: 'Expense',
                     data: expenseTotals,
                     backgroundColor: 'rgba(255, 99, 132, 0.6)',
                     borderColor: 'rgba(255, 99, 132, 1)',
-                    borderWidth: 1,
+                    borderRadius: 4,
                 },
             ],
         };
@@ -475,12 +525,12 @@ export default function DashboardPage() {
                                                         </div>
                                                     </div>
                                                     <div className="table-responsive">
-                                                        <p className="fs-5 fw-bold text-danger">Click the row to delete it.</p>
+                                                        <p className="fs-5 fw-bold text-danger">Click the row to update or delete it.</p>
                                                         <table className="table table-hover">
                                                             <thead>
                                                                 <tr>
                                                                     <th role="button" onClick={() => requestSort('id')}>
-                                                                        Id {sortConfig.key === 'id' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
+                                                                        # {sortConfig.key === 'id' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                     </th>
                                                                     <th role="button" onClick={() => requestSort('amount')}>
                                                                         Amount {sortConfig.key === 'amount' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
@@ -500,9 +550,9 @@ export default function DashboardPage() {
                                                             <tbody className="table-group-divider">
                                                                 {sortedTransactions.map(transaction => (
                                                                     <tr key={transaction.id}
-                                                                        onClick={() => setTransactionIdToDelete(transaction.id)}
+                                                                        onClick={() => setTransactionToUpdate(transaction)}
                                                                         data-bs-toggle="modal"
-                                                                        data-bs-target="#deleteTransactionModal"
+                                                                        data-bs-target="#transactionUpdateModal"
                                                                     >
                                                                         <td>{transaction.id}</td>
                                                                         <td>${transaction.amount.toFixed(2)}</td>
@@ -560,7 +610,9 @@ export default function DashboardPage() {
                     <CategoryCreationModal error={error} categoryCreation={categoryCreation} handleCategoryCreation={handleCategoryCreation} setCategoryCreation={setCategoryCreation} />
                     <WalletCreationModal error={error} walletCreation={walletCreation} handleWalletCreation={handleWalletCreation} setWalletCreation={setWalletCreation} />
                     <TransactionCreationModal wallets={wallets} categories={categories} error={error} transactionCreation={transactionCreation} handleTransactionCreation={handleTransactionCreation} setTransactionCreation={setTransactionCreation} />
-                    <DeleteTransactionModal deleteTransactionRow={deleteTransactionRow} transactionId={transactionIdToDelete} deletingTransaction={deletingTransaction} />
+                    <TransactionUpdateModal deleteTransactionRow={deleteTransactionRow} deletingTransaction={deletingTransaction} updatingTransaction={updatingTransaction}
+                        setTransactionToUpdate={setTransactionToUpdate} transactionToUpdate={transactionToUpdate} wallets={wallets} updateTransaction={sendTransactionToUpdate}
+                    />
                 </>
             )
             }

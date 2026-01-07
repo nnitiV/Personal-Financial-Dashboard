@@ -1,5 +1,5 @@
 import { Category, TransactionCreation, Wallet } from "@/app/dashboard/page";
-import { Dispatch, FormEvent, SetStateAction, useState } from "react";
+import { Dispatch, FormEvent, SetStateAction, useEffect, useState } from "react";
 
 interface TransactionModalProps {
     error: string;
@@ -18,7 +18,7 @@ export default function TransactionCreationModal({
     wallets,
     categories
 }: TransactionModalProps) {
-    const [hasDestionation, setHasDestination] = useState<boolean>(false);
+    const [hasDestination, setHasDestination] = useState<boolean>(false);
     const handleCheckboxCheck = (checked: boolean) => {
         setHasDestination(checked)
         if (checked) setTransactionCreation(prevTransaction => ({
@@ -86,13 +86,13 @@ export default function TransactionCreationModal({
                                 </select>
                             </div>
                             <div className="form-check">
-                                <input className="form-check-input" type="checkbox" checked={hasDestionation}
+                                <input className="form-check-input" type="checkbox" checked={hasDestination}
                                     onChange={(e) => handleCheckboxCheck(e.target.checked)} id="checkDefault" />
                                 <label className="form-check-label" htmlFor="checkDefault">
                                     Will it be sent to another Wallet?
                                 </label>
                             </div>
-                            {hasDestionation &&
+                            {hasDestination &&
                                 <div className="mb-3">
                                     <label htmlFor="recipient-name" className="col-form-label">Wallet to:</label>
                                     <select className="form-select" aria-label="Default select example"

@@ -45,10 +45,9 @@ namespace FinanceApp.API.Controllers
         }
         [Authorize]
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteCategory(int id)
-        {
-
-            await _walletRepository.DeleteWalletByIdAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier));
+        public async Task<IActionResult> DeleteWalet(int id) {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            await _walletRepository.DeleteWalletByIdAsync(id, userId);
             return Ok();
         }
     }

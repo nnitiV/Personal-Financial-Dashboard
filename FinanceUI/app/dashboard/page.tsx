@@ -11,7 +11,7 @@ import {
     Tooltip,
     Legend,
 } from 'chart.js';
-import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/wallet-service";
+import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/wallet-service";
 import WalletCreationModal from "@/components/dashboard/walletCreationModal";
 import CategoryCreationModal from "@/components/dashboard/categoryCreationModal";
 import TransactionCreationModal from "@/components/dashboard/transactionCreationModal";
@@ -203,6 +203,7 @@ export default function DashboardPage() {
             setWallets(userWallets);
         }
     }
+
     const handleCategoryCreation = async (e: FormEvent) => {
         e.preventDefault();
         setError("");
@@ -264,15 +265,12 @@ export default function DashboardPage() {
 
     const sendTransactionToUpdate = async (e: FormEvent) => {
         setUpdatingTransaction(true);
-        console.log("Updating transaction...");
-        console.log(transactionToUpdate);
         try {
             await updateTransaction(transactionToUpdate);
             const updatedList = transactions.map(t =>
                 t.id === transactionToUpdate.id ? transactionToUpdate : t
             );
             setTransactions(updatedList);
-            // requestSort(null);
             document.getElementById("closeTransactionUpdateModal")?.click();
         } catch (error) {
             console.log(error);
@@ -282,7 +280,6 @@ export default function DashboardPage() {
 
     const deleteTransactionRow = async (transactionId: number) => {
         setDeletingTransaction(true);
-        console.log("Deleting transaction id " + transactionId);
         try {
             await deleteTransactionById(transactionId);
             setTransactions(transactions.filter(transaction => transaction.id != transactionId));
@@ -291,6 +288,28 @@ export default function DashboardPage() {
             console.log(error);
         }
         setDeletingTransaction(false);
+    }
+
+    const sendCategoryToDeletionById = async (categoryId: number) => {
+        try {
+            setCategories(categories.filter(category => category.id != categoryId));
+            await deleteCategoryById(categoryId);
+        } catch (error) {
+            console.log(error);
+        }
+    }
+
+    const sendWalletToDeletion = async (id: number) => {
+        console.log(id);
+        try {
+            const walletIndex = wallets.findIndex(wallet => wallet.id == id);
+            if (walletIndex > 0) setWallet(wallets[walletIndex - 1]);
+            else setWallet(wallets[walletIndex]);
+            setWallets(wallets.filter(wallet => wallet.id != id));
+            await deleteWalletById(id);
+        } catch (error) {
+            console.log(error);
+        }
     }
 
     useEffect(() => {
@@ -483,9 +502,14 @@ export default function DashboardPage() {
                                         <button className="btn btn-secondary dropdown-toggle fs-4" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                             {wallet.name}
                                         </button>
+                                        <i className="bi bi-trash ms-1 text-danger" role="button" onClick={() => sendWalletToDeletion(wallet.id)}></i>
                                         <ul className="dropdown-menu">
                                             {wallets.map(wallet => (
-                                                <li key={wallet.id}><a className="dropdown-item" href="#" onClick={() => setWallet(wallet)}>{wallet.name}</a></li>
+                                                <li key={wallet.id} >
+                                                    <a className="dropdown-item" href="#" onClick={() => setWallet(wallet)}>
+                                                        {wallet.name}
+                                                    </a>
+                                                </li>
                                             ))}
                                         </ul>
                                     </div>
@@ -507,7 +531,7 @@ export default function DashboardPage() {
                                                     <div className="card-body">
                                                         <h5 className="card-title">
                                                             {category.name}
-                                                            <i className="bi bi-trash ms-1 text-danger" role="button" onClick={() => deleteCategoryById(category.id)}></i>
+                                                            <i className="bi bi-trash ms-1 text-danger" role="button" onClick={() => sendCategoryToDeletionById(category.id)}></i>
                                                         </h5>
                                                         <p className="card-text">Type: {category.transactionType === 1 ? "Income" : "Expense"}</p>
                                                         {

@@ -156,7 +156,6 @@ export const deleteWalletById = async (walletId: number) => {
         throw new Error(await res.text() || "Could not delete wallet.")
     }
 
-    return await res.json();
 }
 export const deleteCategoryById = async (categoryId: number) => {
     const token = await getLoggedUserToken();
@@ -171,5 +170,4 @@ export const deleteCategoryById = async (categoryId: number) => {
         throw new Error(await res.text() || "Could not delete category.")
     }
 
-    return await res.json();
 }

@@ -17,6 +17,8 @@ import CategoryCreationModal from "@/components/dashboard/categoryCreationModal"
 import TransactionCreationModal from "@/components/dashboard/transactionCreationModal";
 import { TransactionUpdateModal } from "@/components/dashboard/transactionUpdateModal";
 import Link from "next/link";
+import ConfirmDeletionModal from "@/components/dashboard/confirmDeletionModal";
+import { toast, ToastContainer } from "react-toastify";
 ChartJS.register(
     CategoryScale,
     LinearScale,
@@ -38,7 +40,7 @@ const options = {
         },
     },
 };
-const labels = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'June', 'Augusto', 'September', 'October', 'November', 'December'];
+const labels = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 var data = {
     labels,
     datasets: [
@@ -101,9 +103,17 @@ type SortConfig = {
     direction: 'asc' | 'desc';
 };
 export default function DashboardPage() {
+    async function placeholderFunction(number: number) { }
+    const [idToDelete, setIdToDelete] = useState<number>(0);
+    const [functionToDelete, setFunctionToDelete] = useState<(id: number) => Promise<void>>(placeholderFunction);
+    const [isDeleting, setIsDeleting] = useState<boolean>(false);
+    const [isCreating, setIsCreating] = useState<boolean>(false);
     const [deletingTransaction, setDeletingTransaction] = useState<boolean>(false);
     const [updatingTransaction, setUpdatingTransaction] = useState<boolean>(false);
-    const [sortConfig, setSortConfig] = useState<SortConfig>({ key: null, direction: 'asc' });
+    const [sortConfig, setSortConfig] = useState<SortConfig>({
+        key: 'date',
+        direction: 'desc'
+    });
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [time, setTime] = useState<number | null>(null);
     const [wallet, setWallet] = useState<Wallet>({
@@ -152,6 +162,7 @@ export default function DashboardPage() {
 
                 // SPECIAL CASE: If sorting by Date (convert string to number)
                 if (sortConfig.key === 'date') {
+                    // Force conversion to number for accurate math
                     aValue = new Date(a.date).getTime();
                     bValue = new Date(b.date).getTime();
                 }
@@ -190,6 +201,7 @@ export default function DashboardPage() {
         setSortConfig({ key, direction });
     };
     const handleWalletCreation = async (e: FormEvent) => {
+        setIsCreating(true);
         e.preventDefault();
         setError("");
         if (!walletCreation.name || walletCreation.name.length <= 2) {
@@ -201,12 +213,16 @@ export default function DashboardPage() {
         if (result) {
             const userWallets = await getAllWalletsFromUser();
             setWallets(userWallets);
+            toast.success("Wallet created successfully!");
         }
+        setIsCreating(false);
     }
 
     const handleCategoryCreation = async (e: FormEvent) => {
+        setIsCreating(true);
         e.preventDefault();
         setError("");
+
         if (!categoryCreation.name || categoryCreation.name.length <= 2) {
             setError("Please, set a valid wallet name bigger than 2 character.");
             return;
@@ -215,18 +231,28 @@ export default function DashboardPage() {
             setError("Please, select a category type.");
             return;
         }
+
         try {
             const result = await addCategory(categoryCreation);
             if (result) {
                 const userCategories = await getAllCategories();
                 setCategories(userCategories);
             }
+            setCategoryCreation({
+                name: "",
+                description: "",
+                transactionType: 0
+            })
+            document.getElementById("createCategoryModal")?.click();
+            toast.success("Category created successfully!");
         } catch (e) {
             setError((e as Error).message);
         }
+        setIsCreating(false);
     }
 
     const handleTransactionCreation = async (e: FormEvent) => {
+        setIsCreating(true);
         e.preventDefault();
         console.log("Started creation...");
         setError("");
@@ -234,7 +260,7 @@ export default function DashboardPage() {
             setError("Please, set a valid category.");
         }
         if (!transactionCreation.walletId) {
-            setError("Please, set a valid wallet.");
+            setError("Please, set a valid wallet?.");
         }
         if (transactionCreation.amount < 0) {
             setError("Please, set a valid amount.");
@@ -246,7 +272,7 @@ export default function DashboardPage() {
                 console.log("Saved.");
                 const userTransactions: Transaction[] = await getAllTransactions();
                 const filteredList = userTransactions.filter(transaction =>
-                    transaction.walletId == wallet.id || transaction.walletDestinationId == wallet.id
+                    transaction.walletId == wallet?.id || transaction.walletDestinationId == wallet?.id
                 );
                 setTransactions(filteredList);
                 document.getElementById('close-transaction-modal')?.click();
@@ -261,6 +287,7 @@ export default function DashboardPage() {
             console.log("Error.");
             setError((e as Error).message);
         }
+        setIsCreating(false);
     }
 
     const sendTransactionToUpdate = async (e: FormEvent) => {
@@ -276,6 +303,7 @@ export default function DashboardPage() {
             console.log(error);
         }
         setUpdatingTransaction(false);
+        toast.success("Category updated successfully!");
     };
 
     const deleteTransactionRow = async (transactionId: number) => {
@@ -288,29 +316,19 @@ export default function DashboardPage() {
             console.log(error);
         }
         setDeletingTransaction(false);
+        toast.success("Transaction deleted successfully!");
     }
 
     const sendCategoryToDeletionById = async (categoryId: number) => {
         try {
             setCategories(categories.filter(category => category.id != categoryId));
             await deleteCategoryById(categoryId);
+            document.getElementById("closeConfirmationModal")?.click();
         } catch (error) {
             console.log(error);
         }
     }
 
-    const sendWalletToDeletion = async (id: number) => {
-        console.log(id);
-        try {
-            const walletIndex = wallets.findIndex(wallet => wallet.id == id);
-            if (walletIndex > 0) setWallet(wallets[walletIndex - 1]);
-            else setWallet(wallets[walletIndex]);
-            setWallets(wallets.filter(wallet => wallet.id != id));
-            await deleteWalletById(id);
-        } catch (error) {
-            console.log(error);
-        }
-    }
 
     useEffect(() => {
         console.log("Loading data...")
@@ -333,10 +351,13 @@ export default function DashboardPage() {
     useEffect(() => {
         const filterTransactions = async () => {
             const userTransactions: Transaction[] = await getAllTransactions();
-            console.log(wallet.id);
-            const filteredTransactions: Transaction[] =
-                userTransactions.filter(transaction => transaction.walletId == wallet.id || transaction.walletDestinationId == wallet.id);
-            setTransactions(filteredTransactions);
+            if (wallet) {
+                const filteredTransactions: Transaction[] =
+                    userTransactions.filter(transaction => transaction.walletId == wallet?.id || transaction.walletDestinationId == wallet?.id);
+                setTransactions(filteredTransactions);
+            } else {
+                setTransactions(userTransactions);
+            }
         }
         filterTransactions();
     }, [wallet]);
@@ -345,7 +366,7 @@ export default function DashboardPage() {
         const filterAllTransactions = async () => {
             const dateToFilterBy = new Date();
             let allTransactions: Transaction[] = await getAllTransactions();
-            allTransactions = allTransactions.filter(transaction => transaction.walletId === wallet.id);
+            allTransactions = allTransactions.filter(transaction => transaction.walletId === wallet?.id);
             if (time) {
                 dateToFilterBy.setMonth(dateToFilterBy.getMonth() - time);
                 setTransactions(allTransactions.filter(transaction => new Date(transaction.date) > dateToFilterBy));
@@ -371,7 +392,7 @@ export default function DashboardPage() {
 
             // --- TRANSFER LOGIC ---
             const isTransfer = !!transaction.walletDestinationId && transaction.walletDestinationId !== 0;
-            const isReceiver = isTransfer && transaction.walletDestinationId === wallet.id;
+            const isReceiver = isTransfer && transaction.walletDestinationId === wallet?.id;
 
             // Determine if money is entering or leaving the wallet
             // Inflow: I am the Receiver OR it is a standard Income (Type 1)
@@ -405,7 +426,7 @@ export default function DashboardPage() {
             total: totalsMap[category.id] || 0
         }));
 
-    }, [categories, transactions, wallet.id]);
+    }, [categories, transactions, wallet?.id]);
 
     const chartData = useMemo(() => {
         const today = new Date();
@@ -434,13 +455,13 @@ export default function DashboardPage() {
                 const isTransfer = t.walletDestinationId && t.walletDestinationId !== 0;
 
                 if (isTransfer) {
-                    // SCENARIO A: Viewing "All Wallets" (wallet.id === 0)
+                    // SCENARIO A: Viewing "All Wallets" (wallet?.id === 0)
                     // We IGNORE transfers because money didn't leave your possession.
                     // It prevents "Fake Income" or "Fake Expense" spikes.
-                    if (wallet.id === 0) return;
+                    if (wallet?.id === 0) return;
 
                     // SCENARIO B: Viewing Specific Wallet
-                    if (t.walletDestinationId === wallet.id) {
+                    if (t.walletDestinationId === wallet?.id) {
                         // I am the Receiver -> Treat as INCOME (Green)
                         incomeTotals[index] += t.amount;
                     } else {
@@ -479,13 +500,83 @@ export default function DashboardPage() {
                 },
             ],
         };
-    }, [transactions, categories, wallet.id]); // 👈 IMPORTANT: Add 'wallet.id' to dependencies!
+    }, [transactions, categories, wallet?.id]);
+
+    const confirmDeletion = (id: number, deletionFunction: (id: number) => Promise<void>) => {
+        setIdToDelete(id);
+        setFunctionToDelete(() => deletionFunction);
+    }
+
+    const deleteWithId = async () => {
+        setIsDeleting(true);
+        console.log("Setted isDeleting to true");
+        try {
+            await functionToDelete(idToDelete);
+        } catch (error) {
+            console.log(error);
+        }
+        setIsDeleting(false);
+        toast.success("Deleted successfully!");
+    }
+
+    const sendWalletToDeletion = async (id: number) => {
+        try {
+            const walletIndex = wallets.findIndex(wallet => wallet?.id == id);
+            if (walletIndex > 0) setWallet(wallets[walletIndex - 1]);
+            else setWallet(wallets[walletIndex]);
+            setWallets(wallets.filter(wallet => wallet?.id != id));
+            await deleteWalletById(id);
+            document.getElementById("closeConfirmationModal")?.click();
+        } catch (error) {
+            console.log(error);
+        }
+        toast.success("Wallet deleted successfully!");
+    }
+
+    const deleteAllTransactions = async () => {
+        setIsDeleting(true);
+        const itemsToDelete = [...transactions];
+        for (const transaction of itemsToDelete) {
+            try {
+                await deleteTransactionById(transaction.id);
+                setTransactions(prev => prev.filter(t => t.id !== transaction.id));
+                await new Promise(resolve => setTimeout(resolve, 150));
+            } catch (error) {
+                console.error(`Failed to delete transaction ${transaction.id}`, error);
+            }
+        }
+        document.getElementById("closeConfirmationModal")?.click();
+        setIsDeleting(false);
+    }
 
     return (<>
-        <div style={{ "width": "90vw", "marginLeft": "auto", "marginRight": "auto" }} >
-            <div className="text-center d-flex align-items-center justify-content-around m-auto mt-5" style={{ "width": "35vw" }}>
-                <h1>Dashboard</h1>
-            </div>
+        <style>{`
+            .btn-danger-hover:hover {
+                background-color: #dc3546a9;
+                color: white !important;
+                font-weight: bold;
+            }
+            ::-webkit-scrollbar {
+                width: 8px;
+                height: 8px; 
+            }
+
+            ::-webkit-scrollbar-track {
+                background: rgba(0, 0, 0, 0.05);
+            }
+
+            ::-webkit-scrollbar-thumb {
+                background: #0d6efd; /* Bootstrap Primary Blue */
+                border-radius: 10px;
+            }
+
+            ::-webkit-scrollbar-thumb:hover {
+                background: #0b5ed7; /* Darker Blue */
+            }
+
+                `}
+        </style>
+        <div>
             {isLoading ? (
                 <div className="text-center mt-5 pt-5" >
                     <div className="spinner-border" role="status">
@@ -497,259 +588,331 @@ export default function DashboardPage() {
                     {
                         wallets.length > 0 ? (
                             <>
-                                <div className="w-25 m-auto mt-2 d-flex flex-column align-items-center">
-                                    <div className="dropdown text-center mb-3">
-                                        <button className="btn btn-secondary dropdown-toggle fs-4" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                            {wallet.name}
-                                        </button>
-                                        <i className="bi bi-trash ms-1 text-danger" role="button" onClick={() => sendWalletToDeletion(wallet.id)}></i>
-                                        <ul className="dropdown-menu">
-                                            {wallets.map(wallet => (
-                                                <li key={wallet.id} >
-                                                    <a className="dropdown-item" href="#" onClick={() => setWallet(wallet)}>
-                                                        {wallet.name}
-                                                    </a>
+                                <div className="bg-primary ps-4 py-2 d-flex justify-content-between align-items-center sticky-top" style={{ top: "86px", zIndex: 1000 }}>
+                                    <h1 className="text-light">Dashboard</h1>
+                                    <div>
+                                        <div className="d-flex align-items-center">
+                                            <button className="btn btn-light h-25 dropdown-toggle d-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                                <i className="bi bi-wallet2 mr-2"></i>
+                                                <p className="p-0 m-0">{wallet?.name}</p>
+                                            </button>
+                                            <ul className="dropdown-menu text-black mr-5">
+                                                {wallets.map(wallet => (
+                                                    <li key={wallet?.id} >
+                                                        <Link className="dropdown-item" role="button" href="#" onClick={() => setWallet(wallet)}>
+                                                            {wallet?.name}
+                                                        </Link>
+                                                    </li>
+                                                ))}
+                                                <li><hr className="dropdown-divider" /></li>
+                                                <li key={wallet?.id} className="px-1 rounded rounded-5" >
+                                                    <Link className="dropdown-item fw-bold text-danger btn-danger-hover" role="button" href="#"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#confirmDeletionModal"
+                                                        onClick={() => confirmDeletion(wallet?.id, sendWalletToDeletion)}>
+                                                        Delete current wallet
+                                                    </Link>
                                                 </li>
-                                            ))}
-                                        </ul>
+                                            </ul>
+                                            <div className="d-flex align-items-center ps-3 pe-5">
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-light m-auto rounded-pill fw-bold"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#walletCreationModal"
+                                                >
+                                                    <i className="bi bi-plus-lg fs-5"></i>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="btn btn-primary btn-lg rounded-pill fw-bold"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#exampleModal"
-                                    >
-                                        <i className="bi bi-plus-lg me-2"></i>
-                                        Create Wallet
-                                    </button>
                                 </div>
                                 {categories.length > 0 ? (
-                                    <>
-                                        <div className="d-flex m-auto justify-content-center mt-5 text-center">
+                                    <div className="d-flex justify-content-between border">
+                                        <div className="d-flex px-3 overflow-auto mt-4 pb-3 w-75">
                                             {categoriesWithTotals.map(category => (
-                                                <div className="card mr-3" style={{ width: "20vw" }} key={category.id}>
+                                                <div
+                                                    className="card me-3 flex-shrink-0"
+                                                    style={{ width: "18rem" }}
+                                                    key={category.id}
+                                                >
                                                     <div className="card-body">
-                                                        <h5 className="card-title">
-                                                            {category.name}
-                                                            <i className="bi bi-trash ms-1 text-danger" role="button" onClick={() => sendCategoryToDeletionById(category.id)}></i>
+                                                        <h5 className="card-title d-flex justify-content-between align-items-center">
+                                                            <span className="text-truncate" style={{ maxWidth: "150px" }} title={category.name}>
+                                                                {category.name}
+                                                            </span>
+                                                            <i
+                                                                className="bi bi-trash text-danger icon-hover"
+                                                                role="button"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#confirmDeletionModal"
+                                                                onClick={() => confirmDeletion(category.id, sendCategoryToDeletionById)}
+                                                            ></i>
                                                         </h5>
-                                                        <p className="card-text">Type: {category.transactionType === 1 ? "Income" : "Expense"}</p>
-                                                        {
-                                                            category.transactionType == 1
-                                                                ?
-                                                                <p className="card-text fw-bold text-success">
-                                                                    ${category.total.toFixed(2)}
-                                                                </p>
-                                                                :
-                                                                <p className="card-text fw-bold text-danger">
-                                                                    ${category.total.toFixed(2)}
-                                                                </p>
-                                                        }
+
+                                                        <p className="card-text text-muted small mb-2">
+                                                            {category.transactionType === 1 ? "Income" : "Expense"}
+                                                        </p>
+
+                                                        <h4 className={category.transactionType === 1 ? "text-success fw-bold" : "text-danger fw-bold"}>
+                                                            ${category.total.toFixed(2)}
+                                                        </h4>
                                                     </div>
                                                 </div>
                                             ))}
-
                                         </div>
-                                        <div className="w-100 d-flex align-items-center mt-3">
+                                        <div className="d-flex align-items-center border-start px-5">
                                             <button
                                                 type="button"
-                                                className="btn btn-primary btn-lg m-auto rounded-pill fw-bold"
+                                                className="btn btn-primary btn-lg m-auto rounded-pill"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#categoryModal"
                                             >
-                                                <i className="bi bi-plus-lg me-2"></i>
-                                                Create Category
+                                                <i className="bi bi-plus-lg fs-3"></i>
                                             </button>
                                         </div>
-                                    </>
+                                    </div>
                                 ) : (
-                                    <div className="container d-flex justify-content-center my-5">
-                                        <div className="text-center p-5 rounded-4 shadow-sm " style={{ maxWidth: "400px", width: "100%" }}>
-
-                                            <div className="mb-3 opacity-50">
-                                                <i className="bi bi-tags" style={{ fontSize: "4rem" }}></i>
+                                    <div className="d-flex justify-content-between border">
+                                        <div className="d-flex align-items-center flex-grow-1 px-5 py-3 my-4">
+                                            <div
+                                                className="bg-secondary bg-opacity-10 text-secondary rounded-circle d-flex align-items-center 
+                                            justify-content-center me-4 flex-shrink-0"
+                                                style={{ width: '80px', height: '80px' }}>
+                                                <i className="bi bi-tags fs-1"></i>
                                             </div>
-
-                                            <h2 className="fw-bold ">No categories found</h2>
-                                            <p className="text-muted mb-4">
-                                                It looks like you haven't created a category yet. Start managing your money now.
-                                            </p>
-
+                                            <div>
+                                                <h4 className="fw-bold mb-1">No categories found</h4>
+                                                <p className="text-muted mb-0">
+                                                    It looks like you haven't created a category yet.
+                                                    <br className="d-none d-md-block" />
+                                                    Start managing your money now.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="d-flex align-items-center border-start px-5">
                                             <button
                                                 type="button"
-                                                className="btn btn-primary btn-lg w-100 rounded-pill fw-bold"
+                                                className="btn btn-primary btn-lg m-auto rounded-pill"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#categoryModal"
                                             >
-                                                <i className="bi bi-plus-lg me-2"></i>
-                                                Create Category
+                                                <i className="bi bi-plus-lg fs-3"></i>
                                             </button>
                                         </div>
                                     </div>
                                 )}
-                                <div className="my-5">
-                                    <div className="d-flex">
-                                        <h2 className="mr-5">Transaction History</h2>
-                                        <button
-                                            type="button"
-                                            className="btn btn-primary rounded-pill fw-bold fs-5 "
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#transactionModal"
-                                        >
-                                            <i className="bi bi-plus-lg me-2"></i>
-                                            Add transaction
-                                        </button>
-                                    </div>
-                                    {
-                                        transactions.length > 0 ?
-                                            (
-                                                <>
-                                                    <div className="d-flex align-items-center mt-3 mb-2 ">
-                                                        <p className="fw-bold fs-4 my-0 mr-3">Filter by:</p>
-                                                        <div className="dropdown m-0 ml-3">
-                                                            <button className="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                                                {time ? `${time} month${time > 1 ? "s" : ''}` : "No time"}
-                                                            </button>
-                                                            <ul className="dropdown-menu">
-                                                                <li><Link className="dropdown-item" href="#" onClick={() => setTime(null)}>No time</Link></li>
-                                                                <li><Link className="dropdown-item" href="#" onClick={() => setTime(1)}>1 month</Link></li>
-                                                                <li><Link className="dropdown-item" href="#" onClick={() => setTime(2)}>2 months</Link></li>
-                                                                <li><Link className="dropdown-item" href="#" onClick={() => setTime(3)}>3 months</Link></li>
-                                                            </ul>
+                                <div className="d-flex justify-content-between my-2 px-2" style={{ height: "calc(100vh - 350px)" }}>                                    {
+                                    transactions.length > 0 ?
+                                        (
+                                            <div className="w-50 mx-2 d-flex flex-column border rounded shadow-sm mh-100">
+                                                <div className="d-flex justify-content-between align-items-center p-3 border-bottom flex-shrink-0 rounded-top">
+                                                    <div className="d-flex flex-column align-items-start">
+                                                        <h2 className="mb-2">Transaction History</h2>
+                                                        <div className="d-flex align-items-center">
+                                                            <p className="fw-bold fs-5 my-0 me-2">Filter by:</p>
+                                                            <div className="dropdown">
+                                                                <button className="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                    {time ? `${time} month${time > 1 ? "s" : ''}` : "No time"}
+                                                                </button>
+                                                                <ul className="dropdown-menu">
+                                                                    <li><Link className="dropdown-item" href="#" onClick={() => setTime(null)}>No time</Link></li>
+                                                                    <li><Link className="dropdown-item" href="#" onClick={() => setTime(1)}>1 month</Link></li>
+                                                                    <li><Link className="dropdown-item" href="#" onClick={() => setTime(2)}>2 months</Link></li>
+                                                                    <li><Link className="dropdown-item" href="#" onClick={() => setTime(3)}>3 months</Link></li>
+                                                                </ul>
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                    <div className="table-responsive">
-                                                        <table className="table table-hover">
-                                                            <thead>
-                                                                <tr>
-                                                                    <th role="button" onClick={() => requestSort('id')}>
-                                                                        # {sortConfig.key === 'id' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
-                                                                    </th>
-                                                                    <th role="button" onClick={() => requestSort('amount')}>
-                                                                        Amount {sortConfig.key === 'amount' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
-                                                                    </th>
-                                                                    <th role="button" onClick={() => requestSort('categoryId')}>
-                                                                        Category {sortConfig.key === 'categoryId' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
-                                                                    </th>
-                                                                    <th role="button" onClick={() => requestSort('walletId')}>
-                                                                        From {sortConfig.key === 'walletId' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
-                                                                    </th>
-                                                                    <th>To</th>
-                                                                    <th role="button" onClick={() => requestSort('date')}>
-                                                                        Date {sortConfig.key === 'date' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
-                                                                    </th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody className="table-group-divider">
-                                                                {sortedTransactions.map(transaction => {
-                                                                    const category = categories.find(c => c.id === transaction.categoryId);
-
-                                                                    // 1. Is this a Transfer? (Does it have a destination?)
-                                                                    const isTransfer = !!transaction.walletDestinationId && transaction.walletDestinationId !== 0;
-
-                                                                    // 2. Logic to decide Green vs Red
-                                                                    let isPositive = false; // Default to Red (Expense/Sending)
-
-                                                                    if (isTransfer) {
-                                                                        // TRANSFER LOGIC:
-                                                                        // If I am the Destination, it's positive (Green).
-                                                                        // If I am the Sender (walletId), it's negative (Red).
-                                                                        if (wallet.id === transaction.walletDestinationId) {
-                                                                            isPositive = true;
-                                                                        }
-                                                                    } else {
-                                                                        // STANDARD LOGIC:
-                                                                        // Income (Type 1) is Green. Expense (Type 2) is Red.
-                                                                        if (category?.transactionType === 1) {
-                                                                            isPositive = true;
-                                                                        }
-                                                                    }
-
-                                                                    return (
-                                                                        <tr key={transaction.id}>
-                                                                            <td className="ps-4 text-muted small">{transaction.id}</td>
-
-                                                                            {/* 3. Apply the Color and Sign */}
-                                                                            <td className={`fw-bold ${isPositive ? 'text-success' : 'text-danger'}`}>
-                                                                                {isPositive ? '+' : '-'}
-                                                                                ${transaction.amount}
-                                                                            </td>
-
-                                                                            <td>
-                                                                                {/* 4. Show "Transfer" badge if it is one */}
-                                                                                {isTransfer ? (
-                                                                                    <span className="badge bg-info text-dark">
-                                                                                        <i className="bi bi-arrow-left-right me-1"></i> Transfer
-                                                                                    </span>
-                                                                                ) : (
-                                                                                    <span className="badge bg-light text-dark border">
-                                                                                        {category?.name || "Unknown"}
-                                                                                    </span>
-                                                                                )}
-                                                                            </td>
-
-                                                                            <td>{wallets.find(w => w.id === transaction.walletId)?.name}</td>
-                                                                            <td>{wallets.find(w => w.id === transaction.walletDestinationId)?.name || "-"}</td>
-                                                                            <td>{new Date(transaction.date).toLocaleDateString("en-US")}</td>
-                                                                            <td
-                                                                                onClick={() => setTransactionToUpdate(transaction)}
-                                                                                data-bs-toggle="modal"
-                                                                                data-bs-target="#transactionUpdateModal"
-                                                                                role="button"
-                                                                            ><i className="bi bi-pencil-square"></i></td>
-                                                                        </tr>
-                                                                    );
-                                                                })}
-                                                            </tbody>
-                                                        </table>
+                                                    <div className="d-flex justify-content-between" style={{ "width": "14vw" }}>
+                                                        <button className="btn btn-danger mr-1"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#confirmDeletionModal"
+                                                            onClick={() => confirmDeletion(0, deleteAllTransactions)}
+                                                        >
+                                                            <p className="p-0 m-0 fw-bold">Delete all transactions</p>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-primary rounded-circle shadow-sm d-flex justify-content-center align-items-center"
+                                                            style={{ width: "50px", height: "50px" }}
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#transactionModal"
+                                                        >
+                                                            <i className="bi bi-plus-lg fs-4"></i>
+                                                        </button>
                                                     </div>
-                                                </>
-                                            )
-                                            :
-                                            (
-                                                <h4>No transactions yet.</h4>
-                                            )
-                                    }
+                                                </div>
+                                                <div className="table-responsive overflow-y-auto flex-grow-1">
+                                                    <table className="table table-hover mb-0">
+                                                        <thead className="table-striped">
+                                                            <tr>
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('id')}>
+                                                                    # {sortConfig.key === 'id' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
+                                                                </th>
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('amount')}>
+                                                                    Amount {sortConfig.key === 'amount' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
+                                                                </th>
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('categoryId')}>
+                                                                    Category {sortConfig.key === 'categoryId' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
+                                                                </th>
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('walletId')}>
+                                                                    From {sortConfig.key === 'walletId' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
+                                                                </th>
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1">
+                                                                    To
+                                                                </th>
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('date')}>
+                                                                    Date {sortConfig.key === 'date' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
+                                                                </th>
+                                                                {/* Empty header for edit button */}
+                                                                <th className="py-3 ps-4 position-sticky top-0 z-1"></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="table-group-divider">
+                                                            {sortedTransactions.map(transaction => {
+                                                                const category = categories.find(c => c.id === transaction.categoryId);
 
-                                </div>
-                                <div>
-                                    <h2>Balance</h2>
-                                    <div style={{ position: "relative", height: "500px", width: "100%" }}>
-                                        <Bar options={options} data={chartData} />
+                                                                // 1. Is this a Transfer? (Does it have a destination?)
+                                                                const isTransfer = !!transaction.walletDestinationId && transaction.walletDestinationId !== 0;
+
+                                                                // 2. Logic to decide Green vs Red
+                                                                let isPositive = false; // Default to Red (Expense/Sending)
+
+                                                                if (isTransfer) {
+                                                                    // TRANSFER LOGIC:
+                                                                    // If I am the Destination, it's positive (Green).
+                                                                    // If I am the Sender (walletId), it's negative (Red).
+                                                                    if (wallet?.id === transaction.walletDestinationId) {
+                                                                        isPositive = true;
+                                                                    }
+                                                                } else {
+                                                                    // STANDARD LOGIC:
+                                                                    // Income (Type 1) is Green. Expense (Type 2) is Red.
+                                                                    if (category?.transactionType === 1) {
+                                                                        isPositive = true;
+                                                                    }
+                                                                }
+
+                                                                return (
+                                                                    <tr key={transaction.id}>
+                                                                        <td className="ps-4 text-muted small">{transaction.id}</td>
+
+                                                                        {/* 3. Apply the Color and Sign */}
+                                                                        <td className={`fw-bold ${isPositive ? 'text-success' : 'text-danger'}`}>
+                                                                            {isPositive ? '+' : '-'}
+                                                                            ${transaction.amount}
+                                                                        </td>
+
+                                                                        <td>
+                                                                            {/* 4. Show "Transfer" badge if it is one */}
+                                                                            {isTransfer ? (
+                                                                                <span className="badge bg-info text-dark">
+                                                                                    <i className="bi bi-arrow-left-right me-1"></i> Transfer
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span className="badge bg-light text-dark border">
+                                                                                    {category?.name || "Unknown"}
+                                                                                </span>
+                                                                            )}
+                                                                        </td>
+
+                                                                        <td>{wallets.find(w => w.id === transaction.walletId)?.name}</td>
+                                                                        <td>{wallets.find(w => w.id === transaction.walletDestinationId)?.name || "-"}</td>
+                                                                        <td>{new Date(transaction.date).toLocaleDateString("en-US")}</td>
+                                                                        <td
+                                                                            onClick={() => setTransactionToUpdate(transaction)}
+                                                                            data-bs-toggle="modal"
+                                                                            data-bs-target="#transactionUpdateModal"
+                                                                            role="button"
+                                                                        ><i className="bi bi-pencil-square"></i></td>
+                                                                    </tr>
+                                                                );
+                                                            })}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        )
+                                        :
+                                        (
+                                            <div className="w-50 d-flex flex-column border rounded shadow-sm mh-100 justify-content-center align-items-center">
+                                                <i className="bi bi-cash-stack fs-1"></i>
+                                                <h1>No transactions yet</h1>
+                                                {categories.length > 0 ?
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-primary shadow-sm d-flex justify-content-center align-items-center"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#transactionModal"
+                                                    >
+                                                        <i className="bi bi-plus-lg fs-4"></i>
+                                                        <p className="p-0 m-0">Make your first transaction</p>
+                                                    </button>
+                                                    :
+                                                    <p>Obs.: You can't have transactions without category/wallet</p>
+                                                }
+                                            </div>
+                                        )
+                                }
+
+                                    <div className="w-50 mx-2 d-flex flex-column justify-content-between border rounded shadow-sm p-3 ">
+                                        <h2>Balance</h2>
+                                        <div className="w-100 position-relative h-100">
+                                            <Bar options={options} data={chartData} />
+                                        </div>
                                     </div>
                                 </div>
                             </>
                         ) : (
-                            <div className="container d-flex justify-content-center my-5">
-                                <div className="text-center p-5 rounded-4 shadow-sm " style={{ maxWidth: "400px", width: "100%" }}>
-
-                                    <div className="mb-3 opacity-50">
-                                        <i className="bi bi-wallet2" style={{ fontSize: "4rem" }}></i>
+                            <>
+                                <div className="bg-primary ps-4 pe-4 py-2 d-flex justify-content-between align-items-center sticky-top" style={{ top: "86px", zIndex: 1000 }}>
+                                    <h1 className="text-light">Dashboard</h1>
+                                    <div>
+                                        <div className="d-flex align-items-center">
+                                            <button className="btn btn-light h-25 d-flex align-items-center" type="button">
+                                                <i className="bi bi-wallet2 mr-2"></i>
+                                                <p className="p-0 m-0">No wallets.</p>
+                                            </button>
+                                        </div>
                                     </div>
-
-                                    <h2 className="fw-bold ">No wallets found</h2>
-                                    <p className="text-muted mb-4">
-                                        It looks like you haven't created a wallet yet. Start tracking your money now.
-                                    </p>
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-primary btn-lg w-100 rounded-pill fw-bold"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#exampleModal"
-                                    >
-                                        <i className="bi bi-plus-lg me-2"></i>
-                                        Create Wallet
-                                    </button>
                                 </div>
-                            </div>
+                                <div className="container d-flex justify-content-center my-5">
+                                    <div className="text-center p-5 rounded-4 shadow-sm " style={{ maxWidth: "400px", width: "100%" }}>
+
+                                        <div className="mb-3 opacity-50">
+                                            <i className="bi bi-wallet2" style={{ fontSize: "4rem" }}></i>
+                                        </div>
+
+                                        <h2 className="fw-bold ">No wallets found</h2>
+                                        <p className="text-muted mb-4">
+                                            It looks like you haven't created a wallet yet. Start tracking your money now.
+                                        </p>
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary btn-lg w-100 rounded-pill fw-bold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#walletCreationModal"
+                                        >
+                                            <i className="bi bi-plus-lg me-2"></i>
+                                            Create Wallet
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
                         )
                     }
-                    <CategoryCreationModal error={error} categoryCreation={categoryCreation} handleCategoryCreation={handleCategoryCreation} setCategoryCreation={setCategoryCreation} />
-                    <WalletCreationModal error={error} walletCreation={walletCreation} handleWalletCreation={handleWalletCreation} setWalletCreation={setWalletCreation} />
-                    <TransactionCreationModal wallets={wallets} categories={categories} error={error} transactionCreation={transactionCreation} handleTransactionCreation={handleTransactionCreation} setTransactionCreation={setTransactionCreation} />
+                    <CategoryCreationModal isCreating={isCreating} error={error} categoryCreation={categoryCreation} handleCategoryCreation={handleCategoryCreation} setCategoryCreation={setCategoryCreation} />
+                    <WalletCreationModal isCreating={isCreating} error={error} walletCreation={walletCreation} handleWalletCreation={handleWalletCreation} setWalletCreation={setWalletCreation} />
+                    <TransactionCreationModal wallets={wallets} categories={categories} error={error} transactionCreation={transactionCreation}
+                        handleTransactionCreation={handleTransactionCreation} setTransactionCreation={setTransactionCreation} isCreating={isCreating} />
                     <TransactionUpdateModal deleteTransactionRow={deleteTransactionRow} deletingTransaction={deletingTransaction} updatingTransaction={updatingTransaction}
                         setTransactionToUpdate={setTransactionToUpdate} transactionToUpdate={transactionToUpdate} wallets={wallets} updateTransaction={sendTransactionToUpdate}
+                    />
+                    <ConfirmDeletionModal deleteById={deleteWithId} isDeleting={isDeleting} />
+                    <ToastContainer
+                        position="bottom-right"
                     />
                 </>
             )

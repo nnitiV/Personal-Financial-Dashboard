@@ -2,23 +2,26 @@ import { handleLogout, isAuthenticated } from "@/features/auth/services/auth-ser
 import { getUserSession } from "@/features/auth/utils";
 import Link from "next/link";
 import UserMenu from "./user-menu";
-import { ThemeIcon } from "../themeIcon";
 import { URL } from "@/constants";
+import { ThemeIcon } from "../themeIcon";
 
 export default async function Navbar() {
-    const isAuth = await isAuthenticated();
-    const userPromise = await getUserSession();
-
-    console.log("Profile picture url: " + URL);
-    const profilePictureUrl = URL + (userPromise?.picture?.toString() || "").slice(22);
-    console.log("Profile picture url: " + profilePictureUrl);
+    const [isAuth, userSession] = await Promise.all([
+        isAuthenticated(),
+        getUserSession()
+    ]);
+    const profilePictureUrl = URL + (userSession?.picture?.toString() || "").slice(22);
 
     return (
-        <nav className="navbar navbar-expand-lg ps-5 pe-5 sticky-top shadow-sm z-1 bg-body">
+        <nav className="navbar navbar-expand-lg ps-3 pe-3 sticky-top shadow-sm z-1 bg-body">
             <div className="container-fluid">
-                <Link className="navbar-brand fs-1 fw-bold text-primary" href="/">Finance</Link>
-                <div className="w-25" id="navbarNav">
-                    <ul className="navbar-nav nav me-auto mb-2 mb-lg-0 fs-5 w-100 d-flex justify-content-around">
+                <Link className="navbar-brand fs-1 fw-bold text-primary m-0 p-0" href="/">Finance</Link>
+                <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"
+                    aria-expanded="false" aria-label="Toggle navigation">
+                    <span className="navbar-toggler-icon"></span>
+                </button>
+                <div className="collapse navbar-collapse" id="navbarSupportedContent">
+                    <ul className="navbar-nav ms-auto mb-2 mb-lg-0 fs-5 d-flex align-items-center gap-2 gap-lg-4">
                         <ThemeIcon />
                         <li className="nav-item">
                             <Link className="nav-link" href="/">Home</Link>
@@ -33,7 +36,7 @@ export default async function Navbar() {
                         ) :
                             <>
                                 <li className="nav-item">
-                                    <Link className="nav-link" href="/login">Login</Link>
+                                    <Link className="nav-link" href="/login">Log in</Link>
                                 </li>
                                 <li className="nav-item">
                                     <Link className="nav-link" href="/register">Register</Link>

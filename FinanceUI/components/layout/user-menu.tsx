@@ -38,7 +38,7 @@ export default function UserMenu({ profilePictureUrl }: { profilePictureUrl: str
             <ul
                 className={`dropdown-menu ${isOpen ? "show" : ""} mt-2`}
                 style={{
-                    left: "50%",                   // Move left edge to the center of the button
+                    left: "10%",                   // Move left edge to the center of the button
                     transform: "translateX(-50%)", // Shift it back by half its own width to perfectly center it
                     minWidth: "200px"              // Optional: Ensure it's not too squashed
                 }}

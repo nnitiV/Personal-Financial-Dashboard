@@ -6,13 +6,15 @@ interface CategoryModalProps {
     categoryCreation: CategoryCreation;
     handleCategoryCreation: (e: FormEvent) => Promise<void>;
     setCategoryCreation: Dispatch<SetStateAction<CategoryCreation>>;
+    isCreating: boolean;
 }
 
 export default function CategoryCreationModal({
     error,
     categoryCreation,
     handleCategoryCreation,
-    setCategoryCreation
+    setCategoryCreation,
+    isCreating,
 }: CategoryModalProps) {
     return (
         <div className="modal fade" id="categoryModal" tabIndex={-1} aria-labelledby="categoryModalLabel" aria-hidden="true">
@@ -46,6 +48,7 @@ export default function CategoryCreationModal({
                                         ...prevCategory,
                                         description: String(e.target.value)
                                     }))}
+                                    value={categoryCreation.description}
                                 ></textarea>
                             </div>
                             <div className="mb-3">
@@ -55,10 +58,10 @@ export default function CategoryCreationModal({
                                         ...prevCategory,
                                         transactionType: Number(e.target.value)
                                     }))}
-                                    defaultValue={0}
-                                    value={0}
+                                    defaultValue={categoryCreation.transactionType}
+                                    value={categoryCreation.transactionType}
                                 >
-                                    <option>Select Transaction Type</option>
+                                    <option value={0}>Select Transaction Type</option>
                                     <option value={1}>Income</option>
                                     <option value={2}>Expense</option>
                                 </select>
@@ -66,8 +69,14 @@ export default function CategoryCreationModal({
                         </form>
                     </div>
                     <div className="modal-footer">
-                        <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                        <button type="submit" className="btn btn-primary" form="create-category-form">Create Category</button>
+                        <button type="button" className="btn btn-secondary" id="createCategoryModal" data-bs-dismiss="modal">Close</button>
+                        {isCreating ?
+                            <button className="btn btn-primary" type="button" disabled>
+                                <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                            </button>
+                            :
+                            <button type="submit" className="btn btn-primary" form="create-category-form">Create Category</button>
+                        }
                     </div>
                 </div>
             </div>

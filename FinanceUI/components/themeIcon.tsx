@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 // Required for interaction
@@ -22,16 +23,16 @@ export function ThemeIcon() {
         setTheme(newTheme);
     }
     return (
-        <div className="mt-2">
+        <>
             {theme === "light" ? (
-                <li className="nav-items" onClick={toggleTheme} style={{ cursor: "pointer" }}>
-                    <i className="bi bi-moon"></i>
+                <li className="nav-item" onClick={toggleTheme} style={{ cursor: "pointer" }}>
+                    <i className="bi bi-moon m-0 fs-3"></i>
                 </li>
             ) : (
-                <li className="nav-items" onClick={toggleTheme} style={{ cursor: "pointer" }}>
+                <li className="nav-item" onClick={toggleTheme} style={{ cursor: "pointer" }}>
                     <i className="bi bi-lightbulb"></i>
                 </li>
             )}
-        </div>
+        </>
     )
 }

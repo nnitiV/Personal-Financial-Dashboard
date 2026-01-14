@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getToken } from "../utils";
 import { jwtDecode } from "jwt-decode";
 import { TokenPayload } from "@/types/schema";
-import { BASE_ROUTE_URL, URL } from "@/constants";
+import { BASE_ROUTE_URL } from "@/constants";
 
 const route = "/auth";
 
@@ -18,6 +18,23 @@ export const handleLogin = async (email: string, password: string, rememberMe: b
             "Content-Type": "application/json"
         }
     });
+    if (!res.ok) {
+        // 1. Read the raw text ONCE. This drains the stream safely.
+        const errorBody = await res.text();
+
+        // 2. Try to parse it manually
+        let errorMessage = "Login failed";
+        try {
+            const errorJson = JSON.parse(errorBody);
+            errorMessage = errorJson.message || errorBody; // Use JSON message OR fallback to raw text
+        } catch {
+            errorMessage = errorBody; // It wasn't JSON, just use the raw text
+        }
+
+        console.log("Login error response:", errorMessage);
+        throw new Error(errorMessage);
+    }
+
     const data = await res.json();
 
     if (rememberMe) {

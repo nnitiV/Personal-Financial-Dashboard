@@ -26,36 +26,39 @@ export default function Register() {
     }
 
     return (
-        <form className="row g-3 w-50 m-auto shadow p-3 mb-5 bg-body rounded mt-5" onSubmit={handleSubmmit}>
-            <h1>Register</h1>
+        <form className="row g-3 m-auto shadow p-3 py-5 mb-5 bg-body rounded mt-5" style={{ "maxWidth": "50vw", "minWidth": "275px" }} onSubmit={handleSubmmit}>
+            <h1 className="text-center">
+                Register
+            </h1>
             {error && <div className="alert alert-danger">{error}</div>}
-            <div className="row mb-3 mt-3 text-center">
-                <div className="col container">
+            <div className="row g-3 mt-3 text-center m-auto" style={{ "maxWidth": "50vw", "minWidth": "225px" }}>
+                <div className="col-12 col-lg-6">
                     <label htmlFor="email" className="form-label">Email address</label>
-                    <input type="email" className="form-control" id="email" aria-describedby="emailHelp" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    <input type="email" className="form-control m-auto" style={{ "maxWidth": "25vw", "minWidth": "100%" }} id="email" aria-describedby="emailHelp" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
-                <div className="col container">
+                <div className="col-12 col-lg-6">
                     <label htmlFor="username" className="form-label">Username</label>
-                    <input type="text" className="form-control" id="username" aria-describedby="emailHelp" value={username} onChange={(e) => setUsername(e.target.value)} />
+                    <input type="text" className="form-control m-auto" style={{ "maxWidth": "25vw", "minWidth": "100%" }} id="username" aria-describedby="emailHelp" value={username} onChange={(e) => setUsername(e.target.value)} />
                 </div>
             </div>
-            <div className="row mb-3 mt-3 text-center">
-                <div className="col container">
+            <div className="row g-3 mt-0 mb-5 text-center m-auto" style={{ "maxWidth": "50vw", "minWidth": "225px" }}>
+                <div className="col-12 col-lg-6">
                     <label htmlFor="password" className="form-label">Password</label>
-                    <input type="password" className="form-control" id="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                    <input type="password" className="form-control m-auto" style={{ "maxWidth": "25vw", "minWidth": "100%" }} id="password" value={password} onChange={(e) => setPassword(e.target.value)}
                         autoComplete="new-password"
                     />
                 </div>
-                <div className="col container">
+                <div className="col-12 col-lg-6">
                     <label htmlFor="confirmPassword" className="form-label">Confirm Password</label>
-                    <input type="password" className="form-control" id="confirmPassword" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+                    <input type="password" className="form-control m-auto" style={{ "maxWidth": "25vw", "minWidth": "100%" }} id="confirmPassword" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                         autoComplete="new-password"
                     />
                 </div>
             </div>
-            <button type="submit" className="btn btn-primary m-auto pt-2 pb-2">Register</button>
-            <hr />
-            <Link href="/login" className="btn btn-secondary m-auto pt-2 pb-2">Log in</Link>
+            <button type="submit" className="btn btn-primary m-auto mb-3" style={{ "maxWidth": "25vw", "minWidth": "200px" }} >Register</button>
+            <hr className="m-auto my-3" style={{ "maxWidth": "50vw" }} />
+            <p className="text-center text-secondary">Already have an account?</p>
+            <Link href="/login" className="btn btn-secondary m-auto" style={{ "maxWidth": "25vw", "minWidth": "200px" }} >Log in</Link>
         </form>
     )
 }

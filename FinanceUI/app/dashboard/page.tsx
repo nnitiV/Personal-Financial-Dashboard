@@ -588,7 +588,7 @@ export default function DashboardPage() {
                     {
                         wallets.length > 0 ? (
                             <>
-                                <div className="bg-primary ps-4 py-2 d-flex justify-content-between align-items-center sticky-top" style={{ top: "86px", zIndex: 1000 }}>
+                                <div className="bg-primary ps-4 py-2 d-flex justify-content-between align-items-center sticky-top z-1" style={{ top: "86px" }}>
                                     <h1 className="text-light">Dashboard</h1>
                                     <div>
                                         <div className="d-flex align-items-center">

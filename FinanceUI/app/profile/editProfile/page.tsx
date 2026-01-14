@@ -114,10 +114,10 @@ export default function Profile() {
     }, [user.email, user.name, user.phone_number, user.profile_picture_url]);
 
     return (
-        <div className="w-50 container text-center shadow-sm rounded p-3 mt-5">
+        <div className="w-50 container text-center shadow-sm rounded px-4 py-5 mt-5 border" style={{ "maxWidth": "40vw", "minWidth": "250px" }}>
             <div className="position-relative">
-                <h1>Edit Profile</h1>
-                <Link className="btn btn-secondary btn-block position-absolute right-10 top-1" href="/profile/seeProfile">X</Link>
+                <h1 className="mb-4">Edit Profile</h1>
+                <Link className="btn btn-secondary btn-block position-absolute" style={{ "top": "5px", "right": "10px" }} href="/profile/seeProfile">X</Link>
             </div>
             {isLoading ? (
                 <div className="spinner-border" role="status">
@@ -153,7 +153,7 @@ export default function Profile() {
                         />
                     </div>
                     <div className="row mb-3 mt-3 text-center">
-                        <div className="col container">
+                        <div className="col-12 col-lg-6 g-3 container">
                             <label htmlFor="email" className="form-label">Email address</label>
                             <input type="email" className="form-control" id="email" aria-describedby="emailHelp" value={user.email}
                                 onChange={e => setUser(oldUser => ({
@@ -161,7 +161,7 @@ export default function Profile() {
                                 }))}
                             />
                         </div>
-                        <div className="col container">
+                        <div className="col-12 col-lg-6 g-3 container">
                             <label htmlFor="username" className="form-label">Name</label>
                             <input type="text" className="form-control" id="username" value={user.name}
                                 onChange={e => setUser(oldUser => ({
@@ -169,9 +169,7 @@ export default function Profile() {
                                 }))}
                             />
                         </div>
-                    </div>
-                    <div className="row mb-3 mt-3 text-center">
-                        <div className="col container">
+                        <div className="col-12 col-lg-6 g-3 container">
                             <label htmlFor="phone" className="form-label">Phone address</label>
                             <input type="tel" className="form-control" id="phone" value={user.phone_number}
                                 onChange={e => setUser(oldUser => ({
@@ -180,7 +178,7 @@ export default function Profile() {
                             />
                         </div>
                     </div>
-                    <button type="submit" className="btn btn-primary">Save profile</button>
+                    <button type="submit" className="btn btn-primary" style={{ "maxWidth": "25vw", "minWidth": "150px" }}>Save profile</button>
                 </form>
             )
             }

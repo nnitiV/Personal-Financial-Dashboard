@@ -13,7 +13,7 @@ export default async function Navbar() {
     const profilePictureUrl = URL + (userSession?.picture?.toString() || "").slice(22);
 
     return (
-        <nav className="navbar navbar-expand-lg ps-3 pe-3 sticky-top shadow-sm z-1 bg-body">
+        <nav className="navbar navbar-expand-lg ps-3 pe-3 sticky-top shadow-sm z-1 bg-body z-2 border">
             <div className="container-fluid">
                 <Link className="navbar-brand fs-1 fw-bold text-primary m-0 p-0" href="/">Finance</Link>
                 <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"

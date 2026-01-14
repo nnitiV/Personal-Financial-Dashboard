@@ -40,7 +40,7 @@ export default function Profile() {
     }
 
     return (
-        <div className="w-50 container text-center shadow-sm rounded p-3 mt-5">
+        <div className="w-50 container text-center shadow-sm rounded px-3 py-5 mt-5 border bg-body" style={{ "maxWidth": "40vw", "minWidth": "250px" }}>
             <h1 className="mb-4">Profile</h1>
             {isLoading ? (
                 <div className="spinner-border" role="status">
@@ -58,23 +58,31 @@ export default function Profile() {
                                 <img src="https://placehold.co/400" className="img-fluid rounded-circle m-auto" style={{ width: "150px", height: "150px", objectFit: "cover" }} />
                             )
                     }
-                    <div className="row mb-3 mt-3 text-center">
-                        <div className="col container">
-                            <h5>Name:</h5>
-                            <p>{user.name}</p>
+                    <div className="row g-3 mb-3 mt-3 text-center justify-content-center">
+
+                        <div className="col-12 col-md-6">
+                            <div className="p-3 border rounded h-100 shadow-sm">
+                                <h5 className="text-primary fw-bold">Name</h5>
+                                <p className="m-0 text-muted">{user.name}</p>
+                            </div>
                         </div>
-                        <div className="col container">
-                            <h5>Email:</h5>
-                            <p>{user.email}</p>
+
+                        <div className="col-12 col-md-6">
+                            <div className="p-3 border rounded h-100 shadow-sm">
+                                <h5 className="text-primary fw-bold">Email</h5>
+                                <p className="m-0 text-muted text-break">{user.email}</p>
+                            </div>
                         </div>
+
+                        <div className="col-12 col-md-6">
+                            <div className="p-3 border rounded h-100 shadow-sm">
+                                <h5 className="text-primary fw-bold">Phone Number</h5>
+                                <p className="m-0 text-muted">{user.phone_number}</p>
+                            </div>
+                        </div>
+
                     </div>
-                    <div className="row mb-3 mt-3 text-center">
-                        <div className="col container">
-                            <h5>Phone Number:</h5>
-                            <p>{user.phone_number}</p>
-                        </div>
-                    </div>
-                    <button className="btn btn-primary w-25 p-2 text-decoration-none" onClick={goToProfilePage}>
+                    <button className="btn btn-primary w-25 p-2 text-decoration-none" onClick={goToProfilePage} style={{ "maxWidth": "20vw", "minWidth": "125px" }}>
                         Edit Profile
                     </button>
                 </>

@@ -5,6 +5,7 @@ import { getToken } from "../utils";
 import { jwtDecode } from "jwt-decode";
 import { TokenPayload } from "@/types/schema";
 import { BASE_ROUTE_URL } from "@/constants";
+import { get } from "http";
 
 const route = "/auth";
 
@@ -41,7 +42,6 @@ export const handleLogin = async (email: string, password: string, rememberMe: b
         const decode = jwtDecode<TokenPayload>(data.token);
 
         const expireDate = new Date(decode.exp * 1000);
-
         cookieStore.set({
             name: "token",
             httpOnly: false,
@@ -105,6 +105,16 @@ export const getLoggedUserToken = async () => {
     return token;
 }
 
+// Input is the RAW STRING (the "Passport")
+export const setLoggedUserToken = async () => {
+    const cookieStore = await cookies();
+    const me = await getMe();
+    cookieStore.set({
+        name: "token",
+        value: me.token,
+    });
+}
+
 export const getMe = async () => {
     try {
         const token = await getLoggedUserToken();
@@ -138,7 +148,7 @@ export const updateProfile = async (formData: FormData) => {
 
     if (!res.ok) {
         console.error("API Error:", res.status, await res.text());
-        return { success: false, message: "Connection failed" }; // 👈 Return null instead of throwing
+        return { success: false, message: "Connection failed" };
     }
 
     const data = await res.json();

@@ -1,7 +1,8 @@
 "use client";
-import { URL } from "@/constants";
-import { getLoggedUserToken, getMe, updateProfile } from "@/features/auth/services/auth-service";
-import { UserProfile } from "@/types/schema";
+import { URL as BASE_URL } from "@/constants";
+import { getLoggedUserToken, getMe, setLoggedUserToken, updateProfile } from "@/features/auth/services/auth-service";
+import { TokenPayload, UserProfile } from "@/types/schema";
+import { jwtDecode } from "jwt-decode";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -25,18 +26,17 @@ export default function Profile() {
         async function fetchUser() {
             try {
                 const data = await getMe();
-                console.log("Fetched user data:", JSON.stringify(data));
-                const profilePicture = (URL + data.profilePictureUrl.slice(22));
-                if (data.id) {
+                console.log("Fetched user data:", JSON.stringify(data.user));
+                if (data.user.id) {
                     setUser(oldUser => ({
                         ...oldUser,
-                        id: data.id,
-                        name: data.username,
-                        email: data.email,
-                        phone_number: data.phoneNumber || "",
-                        profile_picture_url: profilePicture || ""
+                        id: data.user.id,
+                        name: data.user.username,
+                        email: data.user.email,
+                        phone_number: data.user.phoneNumber || "",
+                        profile_picture_url: data.user.profilePictureUrl || ""
                     }));
-                    setPreview(profilePicture || "https://placehold.co/200");
+                    setPreview(data.user.profilePictureUrl || "https://placehold.co/200");
                 }
             } catch (error) {
                 console.error("Failed to load user");
@@ -69,7 +69,6 @@ export default function Profile() {
         setError("");
         setIsLoading(true);
 
-        console.log("Submitting updated user:", user);
 
         const formdata = new FormData();
         formdata.append("email", user.email);
@@ -93,7 +92,8 @@ export default function Profile() {
             const result = await updateProfile(formdata);
 
             if (result?.success) {
-                console.log("Profile updated!");
+                console.log("Profile updated!", result);
+                setLoggedUserToken();
                 router.refresh();
             } else {
                 if (result.message) {

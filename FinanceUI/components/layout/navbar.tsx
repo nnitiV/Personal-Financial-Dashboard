@@ -1,4 +1,4 @@
-import { handleLogout, isAuthenticated } from "@/features/auth/services/auth-service";
+import { getMe, handleLogout, isAuthenticated } from "@/features/auth/services/auth-service";
 import { getUserSession } from "@/features/auth/utils";
 import Link from "next/link";
 import UserMenu from "./user-menu";
@@ -8,9 +8,9 @@ import { ThemeIcon } from "../themeIcon";
 export default async function Navbar() {
     const [isAuth, userSession] = await Promise.all([
         isAuthenticated(),
-        getUserSession()
+        getMe()
     ]);
-    const profilePictureUrl = URL + (userSession?.picture?.toString() || "").slice(22);
+    console.log("Navbar - isAuth:", isAuth, "userSession:", userSession);
 
     return (
         <nav className="navbar navbar-expand-lg ps-3 pe-3 sticky-top shadow-sm z-1 bg-body z-2 border-bottom">
@@ -31,7 +31,7 @@ export default async function Navbar() {
                                 <li className="nav-item">
                                     <Link className="nav-link" href="/dashboard">Dashboard</Link>
                                 </li>
-                                <UserMenu profilePictureUrl={profilePictureUrl} />
+                                <UserMenu profilePictureUrl={userSession.user.profilePictureUrl} />
                             </>
                         ) :
                             <>

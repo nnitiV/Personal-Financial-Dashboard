@@ -10,7 +10,10 @@ import {
     Tooltip,
     Legend,
 } from 'chart.js';
-import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/wallet-service";
+import {
+    addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser,
+    updateTransaction
+} from "@/features/auth/services/dashboard-service";
 import WalletCreationModal from "@/components/dashboard/walletCreationModal";
 import CategoryCreationModal from "@/components/dashboard/categoryCreationModal";
 import TransactionCreationModal from "@/components/dashboard/transactionCreationModal";
@@ -90,7 +93,7 @@ export type TransactionCreation = {
 }
 export type Transaction = {
     id: number,
-    categoryId: number,
+    categoryId: number | null,
     amount: number,
     walletId: number,
     walletDestinationId?: number,
@@ -230,10 +233,12 @@ export default function DashboardPage() {
 
         if (!categoryCreation.name || categoryCreation.name.length <= 2) {
             setError("Please, set a valid wallet name bigger than 2 character.");
+            setIsCreating(false);
             return;
         }
         if (categoryCreation.transactionType == 0) {
             setError("Please, select a category type.");
+            setIsCreating(false);
             return;
         }
 
@@ -259,7 +264,6 @@ export default function DashboardPage() {
     const handleTransactionCreation = async (e: FormEvent) => {
         setIsCreating(true);
         e.preventDefault();
-        console.log("Started creation...");
         setError("");
         if (!transactionCreation.categoryId) {
             setError("Please, set a valid category.");
@@ -270,11 +274,9 @@ export default function DashboardPage() {
         if (transactionCreation.amount < 0) {
             setError("Please, set a valid amount.");
         }
-        console.log("Transaction to be saved:" + transactionCreation);
         try {
             const result = await addTransaction(transactionCreation);
             if (result) {
-                console.log("Saved.");
                 const userTransactions: Transaction[] = await getAllTransactions();
                 const filteredList = userTransactions.filter(transaction =>
                     transaction.walletId == wallet?.id || transaction.walletDestinationId == wallet?.id
@@ -289,13 +291,14 @@ export default function DashboardPage() {
                 });
             }
         } catch (e) {
-            console.log("Error.");
+            console.error("Error.");
             setError((e as Error).message);
         }
         setIsCreating(false);
     }
 
     const sendTransactionToUpdate = async (e: FormEvent) => {
+        console.log("Updating transaction:", transactionToUpdate);
         setUpdatingTransaction(true);
         try {
             await updateTransaction(transactionToUpdate);
@@ -305,7 +308,7 @@ export default function DashboardPage() {
             setTransactions(updatedList);
             document.getElementById("closeTransactionUpdateModal")?.click();
         } catch (error) {
-            console.log(error);
+            console.error(error);
         }
         setUpdatingTransaction(false);
         toast.success("Category updated successfully!");
@@ -318,7 +321,7 @@ export default function DashboardPage() {
             setTransactions(transactions.filter(transaction => transaction.id != transactionId));
             document.getElementById("closeTransactionUpdateModal")?.click();
         } catch (error) {
-            console.log(error);
+            console.error(error);
         }
         setDeletingTransaction(false);
         toast.success("Transaction deleted successfully!");
@@ -328,15 +331,21 @@ export default function DashboardPage() {
         try {
             setCategories(categories.filter(category => category.id != categoryId));
             await deleteCategoryById(categoryId);
+            const updatedTransactions: Transaction[] = transactions.map(t => {
+                if (t.categoryId === categoryId) {
+                    return { ...t, categoryId: null } as Transaction;
+                }
+                return t;
+            });
+            setTransactions(updatedTransactions);
             document.getElementById("closeConfirmationModal")?.click();
         } catch (error) {
-            console.log(error);
+            console.error(error);
         }
     }
 
 
     useEffect(() => {
-        console.log("Loading data...")
         const getAllWallets = async () => {
             setIsLoading(true);
             const userWallets: Wallet[] = await getAllWalletsFromUser();
@@ -375,7 +384,6 @@ export default function DashboardPage() {
             if (time) {
                 dateToFilterBy.setMonth(dateToFilterBy.getMonth() - time);
                 setTransactions(allTransactions.filter(transaction => new Date(transaction.date) > dateToFilterBy));
-                console.log(new Date().getUTCMonth());
             } else {
                 setTransactions(allTransactions);
             }
@@ -387,7 +395,7 @@ export default function DashboardPage() {
 
         // 1. Calculate totals using a readable Reduce function
         const totalsMap = transactions.reduce((runningTotals, transaction) => {
-            const categoryId = transaction.categoryId;
+            const categoryId = transaction.categoryId ? transaction.categoryId : 0;
             const category = categories.find(c => c.id === categoryId);
 
             // Initialize the total for this category if it doesn't exist yet
@@ -507,10 +515,8 @@ export default function DashboardPage() {
         };
     }, [transactions, categories, wallet?.id]);
 
-    // ⚠️ AUTOMATICALLY SELECT THE FIRST WALLET IF CURRENT IS EMPTY
     useEffect(() => {
         if (wallets.length > 0 && wallet.id === 0) {
-            console.log("Auto-selecting first wallet:", wallets[0]);
             setWallet(wallets[0]);
         }
     }, [wallets, wallet]);
@@ -522,11 +528,10 @@ export default function DashboardPage() {
 
     const deleteWithId = async () => {
         setIsDeleting(true);
-        console.log("Setted isDeleting to true");
         try {
             await functionToDelete(idToDelete);
         } catch (error) {
-            console.log(error);
+            console.error(error);
         }
         setIsDeleting(false);
         toast.success("Deleted successfully!");
@@ -535,13 +540,14 @@ export default function DashboardPage() {
     const sendWalletToDeletion = async (id: number) => {
         try {
             const walletIndex = wallets.findIndex(wallet => wallet?.id == id);
+            console.log("Wallet index to delete:", walletIndex);
             if (walletIndex > 0) setWallet(wallets[walletIndex - 1]);
-            else setWallet(wallets[walletIndex]);
+            else setWallet(wallets[walletIndex + 1]);
             setWallets(wallets.filter(wallet => wallet?.id != id));
             await deleteWalletById(id);
             document.getElementById("closeConfirmationModal")?.click();
         } catch (error) {
-            console.log(error);
+            console.error(error);
         }
         toast.success("Wallet deleted successfully!");
     }
@@ -610,10 +616,10 @@ export default function DashboardPage() {
                                         <div className="d-flex align-items-center">
                                             <button className="btn btn-light dropdown-toggle d-flex align-items-center" type="button" data-bs-toggle="dropdown"
                                                 aria-expanded="false">
-                                                <i className="bi bi-wallet2 mr-2"></i>
-                                                <p className="p-0 m-0">{wallet?.name || "Select Wallet"}</p>
+                                                <i className="bi bi-wallet2 p-0 m-0 mr-2"></i>
+                                                <p className="p-0 m-0 ms-2 me-1">{wallet?.name || "Select Wallet"}</p>
                                             </button>
-                                            <ul className="dropdown-menu dropdown-menu-end text-black">
+                                            <ul className="dropdown-menu dropdown-menu-end text-black" id="dropdown">
                                                 {wallets.map(wallet => (
                                                     <li key={wallet?.id} >
                                                         <Link className="dropdown-item" role="button" href="#" onClick={() => setWallet(wallet)}>
@@ -743,23 +749,26 @@ export default function DashboardPage() {
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                            <div className="col-12 col-lg-4 d-flex justify-content-between align-items-end">
-                                                                <button className="btn btn-danger mr-1 py-0 h-75"
+                                                            <div className="col-12 col-lg-4 d-flex pe-0 justify-content-end align-items-center gap-2">                                                                {transactions.length > 1 &&
+                                                                <button className="btn btn-danger py-0 h-75"
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmDeletionModal"
                                                                     onClick={() => confirmDeletion(0, deleteAllTransactions)}
                                                                 >
                                                                     <p className="p-0 m-0 fw-bold">Delete all transactions</p>
                                                                 </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-primary rounded-circle shadow-sm d-flex justify-content-center align-items-center ms-3"
-                                                                    style={{ width: "50px", height: "50px" }}
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#transactionModal"
-                                                                >
-                                                                    <i className="bi bi-plus-lg fs-4"></i>
-                                                                </button>
+                                                            }
+                                                                {categories.length > 0 &&
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn btn-primary rounded-circle shadow-sm d-flex justify-content-center align-items-center ms-3"
+                                                                        style={{ width: "50px", height: "50px" }}
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#transactionModal"
+                                                                    >
+                                                                        <i className="bi bi-plus-lg fs-4"></i>
+                                                                    </button>
+                                                                }
                                                             </div>
                                                         </div>
                                                         <div className="table-responsive overflow-y-auto flex-grow-1"
@@ -788,7 +797,9 @@ export default function DashboardPage() {
                                                                             Date {sortConfig.key === 'date' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                         </th>
                                                                         {/* Empty header for edit button */}
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" ></th>
+                                                                        {categories.length > 0 &&
+                                                                            <th className="py-3 ps-4 position-sticky top-0 z-0" ></th>
+                                                                        }
                                                                     </tr>
                                                                 </thead>
                                                                 <tbody className="table-group-divider">
@@ -821,8 +832,8 @@ export default function DashboardPage() {
                                                                                 <td className="ps-4 text-muted small" >{transaction.id}</td>
 
                                                                                 {/* 3. Apply the Color and Sign */}
-                                                                                <td className={`fw-bold ${isPositive ? 'text-success' : 'text-danger'}`} >
-                                                                                    {isPositive ? '+' : '-'}
+                                                                                <td className={`fw-bold ${transaction.categoryId ? (isPositive ? 'text-success' : 'text-danger') : 'text-warning'}`} >
+                                                                                    {transaction.categoryId ? (isPositive ? '+' : '-') : ''}
                                                                                     ${transaction.amount}
                                                                                 </td>
 
@@ -833,21 +844,23 @@ export default function DashboardPage() {
                                                                                             <i className="bi bi-arrow-left-right me-1"></i> Transfer
                                                                                         </span>
                                                                                     ) : (
-                                                                                        <span className="badge bg-light text-dark border">
+                                                                                        <span className="badge bg-warning text-dark border">
                                                                                             {category?.name || "Unknown"}
                                                                                         </span>
                                                                                     )}
                                                                                 </td>
 
-                                                                                <td >{wallets.find(w => w.id === transaction.walletId)?.name}</td>
+                                                                                <td >{wallets.find(w => w.id === transaction.walletId)?.name || "-"}</td>
                                                                                 <td >{wallets.find(w => w.id === transaction.walletDestinationId)?.name || "-"}</td>
                                                                                 <td >{new Date(transaction.date).toLocaleDateString("en-US")}</td>
-                                                                                <td
-                                                                                    onClick={() => setTransactionToUpdate(transaction)}
-                                                                                    data-bs-toggle="modal"
-                                                                                    data-bs-target="#transactionUpdateModal"
-                                                                                    role="button"
-                                                                                ><i className="bi bi-pencil-square"></i></td>
+                                                                                {categories.length > 0 &&
+                                                                                    <td
+                                                                                        onClick={() => setTransactionToUpdate(transaction)}
+                                                                                        data-bs-toggle="modal"
+                                                                                        data-bs-target="#transactionUpdateModal"
+                                                                                        role="button"
+                                                                                    ><i className="bi bi-pencil-square"></i></td>
+                                                                                }
                                                                             </tr>
                                                                         );
                                                                     })}
@@ -899,10 +912,13 @@ export default function DashboardPage() {
                                     <h1 className="text-light">Dashboard</h1>
                                     <div>
                                         <div className="d-flex align-items-center">
-                                            <button className="btn btn-light h-25 d-flex align-items-center" type="button">
+                                            <button className="btn btn-light h-25 d-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                                 <i className="bi bi-wallet2 mr-2"></i>
                                                 <p className="p-0 m-0 ms-2">No wallets.</p>
                                             </button>
+                                            <ul className="dropdown-menu">
+                                                <li className="ps-3">No wallets.</li>
+                                            </ul>
                                         </div>
                                     </div>
                                 </div>
@@ -927,6 +943,7 @@ export default function DashboardPage() {
                                             <i className="bi bi-plus-lg me-2"></i>
                                             Create Wallet
                                         </button>
+
                                     </div>
                                 </div>
                             </>

@@ -19,13 +19,11 @@ export default function Profile() {
     useEffect(() => {
         const fetchUserProfile = async () => {
             const profile = await getMe();
-            if (profile) {
-                console.log("Profile fetched:" + JSON.stringify(profile));
-                const profilePicture = (URL + (profile.profilePictureUrl || "").slice(22));
-                console.log("Profile picture: " + profilePicture);
+            if (profile.user) {
+                const profilePicture = (URL + (profile.user.profilePictureUrl || "").slice(22));
                 setUser({
-                    id: profile.id, name: profile.username, email: profile.email,
-                    phone_number: profile.phoneNumber ? profile.phoneNumber : "No phone number.",
+                    id: profile.user.id, name: profile.user.username, email: profile.user.email,
+                    phone_number: profile.user.phoneNumber ? profile.user.phoneNumber : "No phone number.",
                     profile_picture_url: profilePicture || ""
                 });
             }
@@ -35,7 +33,6 @@ export default function Profile() {
     }, []);
 
     const goToProfilePage = () => {
-        console.log("Going to edit profile page...");
         router.push("/profile/editProfile");
     }
 

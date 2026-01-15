@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { handleLogin } from "../services/auth-service";
-import { use, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function Login() {

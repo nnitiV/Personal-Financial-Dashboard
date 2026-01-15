@@ -20,7 +20,6 @@ export const addWallet = async (wallet: { name: string, balance: number }) => {
     }
 
     const walletRegistered = await res.json();
-    console.log("Wallet registered: " + walletRegistered);
     return walletRegistered;
 }
 
@@ -91,7 +90,6 @@ export const getAllTransactions = async () => {
 
 export const addTransaction = async (transaction: TransactionCreation) => {
     const token = await getLoggedUserToken();
-    console.log("Saving transaction:", transaction);
     const res = await fetch(`${BASE_ROUTE_URL}/transactions`, {
         method: "POST",
         body: JSON.stringify(transaction),
@@ -126,7 +124,6 @@ export const deleteTransactionById = async (transactionId: number) => {
 }
 
 export const updateTransaction = async (transaction: Transaction) => {
-    console.log("Updating transaction:", transaction);
     const token = await getLoggedUserToken();
     const res = await fetch(`${BASE_ROUTE_URL}/transactions`, {
         method: "PUT",

@@ -15,4 +15,5 @@ export interface UserProfile {
 
 export interface TokenPayload {
     exp: number; // JWT standard: expiration in "seconds since 1970"
+    picture: string;
 }

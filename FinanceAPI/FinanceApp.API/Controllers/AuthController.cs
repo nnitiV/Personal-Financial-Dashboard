@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace FinanceApp.API.Controllers
 {
@@ -101,14 +102,39 @@ namespace FinanceApp.API.Controllers
         [HttpGet("me")]
         public async Task<IActionResult> GetCurrentUser()
         {
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (userId == null) return Unauthorized("User is not authenticated.");
 
+            // 1. Get the Fresh User Data from DB (Has the new Picture)
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null) return NotFound("User not found.");
 
+            // 2. GENIUS LOGIC: Calculate the Expiration based on the CURRENT Token
+            // We don't want to extend the session or shorten it. We match it exactly.
+
+            DateTime tokenExpiration = DateTime.UtcNow.AddHours(1); // Default fallback
+
+            // The "exp" claim is automatically added by ASP.NET Identity when parsing the token
+            var expClaim = User.FindFirst("exp");
+
+            if (expClaim != null && long.TryParse(expClaim.Value, out long expSeconds))
+            {
+                // Convert Unix Seconds (JWT standard) to C# DateTime
+                tokenExpiration = DateTimeOffset.FromUnixTimeSeconds(expSeconds).UtcDateTime;
+            }
+
+            // 3. Generate a NEW Token using the FRESH User data + OLD Expiration
+            // This new token will have the new Profile Picture URL inside it!
+            string newToken = _tokenService.GenerateToken(user, tokenExpiration);
+
+            // 4. Return both the User Data AND the New Token
             ProfileUserDto userDto = new ProfileUserDto(user);
-            return Ok(userDto);
+
+            return Ok(new
+            {
+                user = userDto,
+                token = newToken // <--- The Frontend receives this and updates the cookie
+            });
         }
 
         [Authorize]

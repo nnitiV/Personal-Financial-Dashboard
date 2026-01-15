@@ -16,6 +16,6 @@ namespace FinanceApp.Domain.Entities
         public DateTime Date { get; set; }
         public int? WalletId { get; set; }
         public Wallet Wallet { get; set; }
-        public int? WalletDestinationId { get; set; } = 0;
+        public int? WalletDestinationId { get; set; }
     }
 }

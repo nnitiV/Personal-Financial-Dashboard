@@ -69,6 +69,10 @@ namespace FinanceApp.Infrastructure.Service
                 }
             }
 
+            if (transaction.WalletDestinationId == 0)
+            {
+                transaction.WalletDestinationId = null;
+            }
 
             await _walletRepository.UpdateWalletAsync(wallet);
 

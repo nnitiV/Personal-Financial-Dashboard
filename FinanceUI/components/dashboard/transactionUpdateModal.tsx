@@ -93,8 +93,8 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                         ...prevTransaction,
                                         categoryId: Number(e.target.value)
                                     }))}
-                                    defaultValue={transactionToUpdate.categoryId}
-                                    value={transactionToUpdate.categoryId}
+                                    defaultValue={transactionToUpdate.categoryId ? transactionToUpdate.categoryId : 0}
+                                    value={transactionToUpdate.categoryId ? transactionToUpdate.categoryId : 0}
                                 >
                                     <option value={0} >Select Category</option>
                                     {categories.length > 0 &&

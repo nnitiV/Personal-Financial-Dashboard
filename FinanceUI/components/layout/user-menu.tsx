@@ -45,7 +45,7 @@ export default function UserMenu({ profilePictureUrl }: { profilePictureUrl: str
                 </button>
 
                 <ul
-                    className={`dropdown-menu dropdown-menu-lg-end position-absolute mobile-center ${isOpen ? "show" : ""} mt-2 z-2`}
+                    className={`dropdown-menu dropdown-menu-lg-end position-absolute mobile-center ${isOpen ? "show" : ""} mt-2 z-3`}
                     style={{ right: 0, left: "auto" }}
                 >
                     <li><Link className="dropdown-item" href="/profile/seeProfile" onClick={toggleDropdown}>Profile</Link></li>

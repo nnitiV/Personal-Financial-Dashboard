@@ -1,4 +1,4 @@
-import { Transaction, Wallet } from "@/app/dashboard/page";
+import { Category, Transaction, Wallet } from "@/app/dashboard/page";
 import { Dispatch, FormEvent, SetStateAction, useEffect, useState } from "react";
 
 type props = {
@@ -7,12 +7,13 @@ type props = {
     deletingTransaction: boolean;
     updatingTransaction: boolean;
     wallets: Wallet[];
+    categories: Category[];
     transactionToUpdate: Transaction;
     setTransactionToUpdate: Dispatch<SetStateAction<Transaction>>;
 }
 
 export function TransactionUpdateModal({ deleteTransactionRow, deletingTransaction, updateTransaction, wallets, setTransactionToUpdate,
-    transactionToUpdate, updatingTransaction
+    transactionToUpdate, updatingTransaction, categories
 }: props) {
     const [hasDestination, setHasDestination] = useState<boolean>(false);
     const handleCheckboxCheck = (checked: boolean) => {
@@ -79,6 +80,32 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                             } else {
                                                 return (
                                                     <option key={wallet.id} value={wallet.id}>{wallet.name}</option>
+                                                )
+                                            }
+                                        })
+                                    }
+                                </select>
+                            </div>
+                            <div className="mb-3">
+                                <label htmlFor="message-text" className="col-form-label">Category:</label>
+                                <select className="form-select" aria-label="Default select example"
+                                    onChange={(e) => setTransactionToUpdate(prevTransaction => ({
+                                        ...prevTransaction,
+                                        categoryId: Number(e.target.value)
+                                    }))}
+                                    defaultValue={transactionToUpdate.categoryId}
+                                    value={transactionToUpdate.categoryId}
+                                >
+                                    <option value={0} >Select Category</option>
+                                    {categories.length > 0 &&
+                                        categories.map(category => {
+                                            if (category.id == transactionToUpdate.categoryId) {
+                                                return (
+                                                    <option key={category.id} selected value={category.id}>{category.name}</option>
+                                                )
+                                            } else {
+                                                return (
+                                                    <option key={category.id} value={category.id}>{category.name}</option>
                                                 )
                                             }
                                         })

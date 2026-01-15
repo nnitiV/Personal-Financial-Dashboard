@@ -1,7 +1,6 @@
 "use client";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { Bar } from "react-chartjs-2";
-import { faker } from '@faker-js/faker';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -200,6 +199,7 @@ export default function DashboardPage() {
         }
         setSortConfig({ key, direction });
     };
+
     const handleWalletCreation = async (e: FormEvent) => {
         setIsCreating(true);
         e.preventDefault();
@@ -208,13 +208,18 @@ export default function DashboardPage() {
             setError("Please, set a valid wallet name bigger than 2 character.");
             return;
         }
-
         const result = await addWallet(walletCreation);
         if (result) {
             const userWallets = await getAllWalletsFromUser();
             setWallets(userWallets);
+            if (userWallets.length == 1) setWallet(userWallets[0]);
             toast.success("Wallet created successfully!");
         }
+        setWalletCreation({
+            name: "",
+            balance: 0
+        })
+        document.getElementById("createWalletModal")?.click();
         setIsCreating(false);
     }
 
@@ -502,6 +507,14 @@ export default function DashboardPage() {
         };
     }, [transactions, categories, wallet?.id]);
 
+    // ⚠️ AUTOMATICALLY SELECT THE FIRST WALLET IF CURRENT IS EMPTY
+    useEffect(() => {
+        if (wallets.length > 0 && wallet.id === 0) {
+            console.log("Auto-selecting first wallet:", wallets[0]);
+            setWallet(wallets[0]);
+        }
+    }, [wallets, wallet]);
+
     const confirmDeletion = (id: number, deletionFunction: (id: number) => Promise<void>) => {
         setIdToDelete(id);
         setFunctionToDelete(() => deletionFunction);
@@ -558,7 +571,7 @@ export default function DashboardPage() {
             }
             ::-webkit-scrollbar {
                 width: 8px;
-                height: 8px; 
+                height: 8px;
             }
 
             ::-webkit-scrollbar-track {
@@ -588,14 +601,17 @@ export default function DashboardPage() {
                     {
                         wallets.length > 0 ? (
                             <>
-                                <div className="bg-primary w-100 py-3 px-3 d-flex flex-wrap g-3 justify-content-between align-items-center sticky-top z-1" style={{ top: "65px" }}>
-                                    <h1 className="text-light m-0">Dashboard</h1>
-                                    <div className="d-flex">
+                                <div className="bg-primary w-100 py-3 px-3 d-flex flex-wrap g-3 justify-content-between align-items-center sticky-top z-1" style={{ top: "60px" }}>
+                                    <div className="col-12 col-lg-6 d-flex align-items-center">
+                                        <h1 className="text-light m-0 me-4">Dashboard</h1>
+                                        <p className={`fs-2 m-0 fw-bold ${wallet.balance < 0 ? 'text-danger' : 'text-light'}`}>${wallet.balance}</p>
+                                    </div>
+                                    <div className="d-flex col-12 col-lg-6 justify-content-lg-end justify-content-between mt-lg-0 mt-3 align-items-center">
                                         <div className="d-flex align-items-center">
                                             <button className="btn btn-light dropdown-toggle d-flex align-items-center" type="button" data-bs-toggle="dropdown"
                                                 aria-expanded="false">
                                                 <i className="bi bi-wallet2 mr-2"></i>
-                                                <p className="p-0 m-0">{wallet?.name}</p>
+                                                <p className="p-0 m-0">{wallet?.name || "Select Wallet"}</p>
                                             </button>
                                             <ul className="dropdown-menu dropdown-menu-end text-black">
                                                 {wallets.map(wallet => (
@@ -629,7 +645,7 @@ export default function DashboardPage() {
                                     </div>
                                 </div>
                                 {categories.length > 0 ? (
-                                    <div className="d-flex justify-content-between border">
+                                    <div className="d-flex justify-content-between border w-100">
                                         <div className="d-flex px-3 overflow-auto mt-4 pb-3 w-100">
                                             {categoriesWithTotals.map(category => (
                                                 <div
@@ -674,7 +690,7 @@ export default function DashboardPage() {
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="d-flex justify-content-between border">
+                                    <div className="d-flex w-100 justify-content-between border">
                                         <div className="d-flex align-items-center flex-grow-1 px-5 py-3 my-4">
                                             <div
                                                 className="bg-secondary bg-opacity-10 text-secondary rounded-circle d-flex align-items-center 
@@ -703,14 +719,14 @@ export default function DashboardPage() {
                                         </div>
                                     </div>
                                 )}
-                                <div className="row g-1 p-1" style={{ height: "calc(100vh - 350px)" }}>
+                                <div className="row g-1 p-1 w-100" style={{ height: "calc(100vh - 350px)" }}>
                                     <div className="col-12 col-lg-6">
                                         <div className="d-flex flex-column border rounded shadow-sm h-100">
                                             {transactions.length > 0 ?
                                                 (
                                                     <>
                                                         <div className="row g-4 p-3 w-100">
-                                                            <div className="col-12 col-lg-6 d-flex flex-column align-items-start">
+                                                            <div className="col-12 col-lg-8 d-flex flex-column align-items-start pe-0">
                                                                 <h2 className="mb-2">Transaction History</h2>
                                                                 <div className="d-flex align-items-center">
                                                                     <p className="fw-bold fs-5 my-0 me-2">Filter by:</p>
@@ -727,8 +743,8 @@ export default function DashboardPage() {
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                            <div className="col-12 col-lg-5 d-flex justify-content-between">
-                                                                <button className="btn btn-danger mr-1"
+                                                            <div className="col-12 col-lg-4 d-flex justify-content-between align-items-end">
+                                                                <button className="btn btn-danger mr-1 py-0 h-75"
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmDeletionModal"
                                                                     onClick={() => confirmDeletion(0, deleteAllTransactions)}
@@ -746,30 +762,33 @@ export default function DashboardPage() {
                                                                 </button>
                                                             </div>
                                                         </div>
-                                                        <div className="table-responsive overflow-y-auto flex-grow-1">
-                                                            <table className="table table-hover mb-0 w-100">
+                                                        <div className="table-responsive overflow-y-auto flex-grow-1"
+                                                            style={{ maxHeight: "500px" }}>
+                                                            <table className="table table-hover mb-0 w-100"
+                                                                style={{ maxHeight: "30px" }}
+                                                            >
                                                                 <thead className="table-striped">
                                                                     <tr>
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('id')}>
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" role="button" onClick={() => requestSort('id')}>
                                                                             # {sortConfig.key === 'id' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                         </th>
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('amount')}>
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" role="button" onClick={() => requestSort('amount')}>
                                                                             Amount {sortConfig.key === 'amount' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                         </th>
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('categoryId')}>
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" role="button" onClick={() => requestSort('categoryId')}>
                                                                             Category {sortConfig.key === 'categoryId' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                         </th>
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('walletId')}>
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" role="button" onClick={() => requestSort('walletId')}>
                                                                             From {sortConfig.key === 'walletId' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                         </th>
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" >
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" >
                                                                             To
                                                                         </th>
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" role="button" onClick={() => requestSort('date')}>
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" role="button" onClick={() => requestSort('date')}>
                                                                             Date {sortConfig.key === 'date' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                                                         </th>
                                                                         {/* Empty header for edit button */}
-                                                                        <th className="py-3 ps-4 position-sticky top-0 z-1" ></th>
+                                                                        <th className="py-3 ps-4 position-sticky top-0 z-0" ></th>
                                                                     </tr>
                                                                 </thead>
                                                                 <tbody className="table-group-divider">
@@ -839,7 +858,7 @@ export default function DashboardPage() {
                                                 )
                                                 :
                                                 (
-                                                    <>
+                                                    <div className="d-flex flex-column justify-content-center align-items-center h-100 py-5 my-5 flex-wrap">
                                                         <i className="bi bi-cash-stack fs-1"></i>
                                                         <h1>No transactions yet</h1>
                                                         {categories.length > 0 ?
@@ -849,21 +868,25 @@ export default function DashboardPage() {
                                                                 data-bs-toggle="modal"
                                                                 data-bs-target="#transactionModal"
                                                             >
-                                                                <i className="bi bi-plus-lg fs-4"></i>
+                                                                <i className="bi bi-plus-lg"></i>
                                                                 <p className="p-0 m-0">Make your first transaction</p>
                                                             </button>
                                                             :
                                                             <p>Obs.: You can't have transactions without category/wallet</p>
                                                         }
-                                                    </>
+                                                    </div>
                                                 )
                                             }
                                         </div>
                                     </div>
-                                    <div className="col-12 col-lg-6">
-                                        <div className="d-flex flex-column justify-content-between border rounded shadow-sm p-3 h-100">
+                                    <div className="col-12 col-lg-6"
+                                    >
+                                        <div className="d-flex flex-column justify-content-between border rounded shadow-sm p-3 h-100"
+                                            style={{ maxHeight: "calc(100vh - 360px)" }}
+                                        >
                                             <h2>Balance</h2>
-                                            <div className="w-100 position-relative h-100">
+                                            <div className="position-relative h-100"
+                                                style={{ maxHeight: "100%" }} >
                                                 <Bar options={options} data={chartData} />
                                             </div>
                                         </div>
@@ -878,7 +901,7 @@ export default function DashboardPage() {
                                         <div className="d-flex align-items-center">
                                             <button className="btn btn-light h-25 d-flex align-items-center" type="button">
                                                 <i className="bi bi-wallet2 mr-2"></i>
-                                                <p className="p-0 m-0">No wallets.</p>
+                                                <p className="p-0 m-0 ms-2">No wallets.</p>
                                             </button>
                                         </div>
                                     </div>
@@ -915,6 +938,7 @@ export default function DashboardPage() {
                         handleTransactionCreation={handleTransactionCreation} setTransactionCreation={setTransactionCreation} isCreating={isCreating} />
                     <TransactionUpdateModal deleteTransactionRow={deleteTransactionRow} deletingTransaction={deletingTransaction} updatingTransaction={updatingTransaction}
                         setTransactionToUpdate={setTransactionToUpdate} transactionToUpdate={transactionToUpdate} wallets={wallets} updateTransaction={sendTransactionToUpdate}
+                        categories={categories}
                     />
                     <ConfirmDeletionModal deleteById={deleteWithId} isDeleting={isDeleting} />
                     <ToastContainer

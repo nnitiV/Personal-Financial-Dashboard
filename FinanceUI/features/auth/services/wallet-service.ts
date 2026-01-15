@@ -126,6 +126,7 @@ export const deleteTransactionById = async (transactionId: number) => {
 }
 
 export const updateTransaction = async (transaction: Transaction) => {
+    console.log("Updating transaction:", transaction);
     const token = await getLoggedUserToken();
     const res = await fetch(`${BASE_ROUTE_URL}/transactions`, {
         method: "PUT",

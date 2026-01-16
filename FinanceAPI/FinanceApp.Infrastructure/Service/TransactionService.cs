@@ -22,6 +22,11 @@ namespace FinanceApp.Infrastructure.Service
             return _transactionRepository.GetAllTransactionsAsync(loggedUserId);
         }
 
+        public Task<Transaction> GetTransactionById(int id, string userId)
+        {
+            return _transactionRepository.GetTransactionByIdAsync(id, userId);
+        }
+
         public async Task<Transaction> MakeTransactionAsync(Transaction transaction, string loggedUserId)
         {
             if (transaction.UserId != loggedUserId)

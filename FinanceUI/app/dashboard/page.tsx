@@ -317,6 +317,31 @@ export default function DashboardPage() {
     const deleteTransactionRow = async (transactionId: number) => {
         setDeletingTransaction(true);
         try {
+            let transactionToDelete: Transaction = transactions.find(t => t.id === transactionId)!;
+            setWallets(prevWallets => prevWallets.map(w => {
+                if (w.id === transactionToDelete.walletId) {
+                    let newBalance = w.balance;
+
+                    if (transactionToDelete.walletDestinationId) {
+                        newBalance += transactionToDelete.amount;
+                    } else {
+                        const isIncome = categories.find(c => c.id === transactionToDelete.categoryId)?.transactionType === 1;
+                        if (isIncome) {
+                            newBalance -= transactionToDelete.amount;
+                        } else {
+                            newBalance += transactionToDelete.amount;
+                        }
+                    }
+                    console.log("Wallet origin final balance:", newBalance);
+                    return { ...w, balance: newBalance };
+                }
+                if (transactionToDelete.walletDestinationId && w.id === transactionToDelete.walletDestinationId) {
+                    console.log("Wallet destination final balance:", w.balance - transactionToDelete.amount);
+                    return { ...w, balance: w.balance - transactionToDelete.amount };
+                }
+
+                return w;
+            }));
             await deleteTransactionById(transactionId);
             setTransactions(transactions.filter(transaction => transaction.id != transactionId));
             document.getElementById("closeTransactionUpdateModal")?.click();
@@ -343,7 +368,6 @@ export default function DashboardPage() {
             console.error(error);
         }
     }
-
 
     useEffect(() => {
         const getAllWallets = async () => {
@@ -555,6 +579,7 @@ export default function DashboardPage() {
     const deleteAllTransactions = async () => {
         setIsDeleting(true);
         const itemsToDelete = [...transactions];
+        let walletsFixedBalance: Wallet[] = wallets;
         for (const transaction of itemsToDelete) {
             try {
                 await deleteTransactionById(transaction.id);

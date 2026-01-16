@@ -1,5 +1,5 @@
 "use client";
-import { URL as BASE_URL } from "@/constants";
+import { URL as BASE_URL, URL } from "@/constants";
 import { getLoggedUserToken, getMe, setLoggedUserToken, updateProfile } from "@/features/auth/services/auth-service";
 import { TokenPayload, UserProfile } from "@/types/schema";
 import { jwtDecode } from "jwt-decode";
@@ -18,10 +18,9 @@ export default function Profile() {
         phone_number: "",
         profile_picture_url: ""
     });
-    const [preview, setPreview] = useState(user.profile_picture_url || "https://placehold.co/400");
+    const [preview, setPreview] = useState((URL + user.profile_picture_url.slice(22)) || "https://placehold.co/400");
     const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
-
     useEffect(() => {
         async function fetchUser() {
             try {
@@ -36,7 +35,7 @@ export default function Profile() {
                         phone_number: data.user.phoneNumber || "",
                         profile_picture_url: data.user.profilePictureUrl || ""
                     }));
-                    setPreview(data.user.profilePictureUrl || "https://placehold.co/200");
+                    setPreview((URL + data.user.profilePictureUrl.slice(22)) || "https://placehold.co/200");
                 }
             } catch (error) {
                 console.error("Failed to load user");
@@ -112,6 +111,7 @@ export default function Profile() {
     useEffect(() => {
         console.log("User state changed: ", user);
     }, [user.email, user.name, user.phone_number, user.profile_picture_url]);
+
 
     return (
         <div className="w-50 container text-center shadow-sm rounded px-4 py-5 mt-5 border" style={{ "maxWidth": "40vw", "minWidth": "250px" }}>

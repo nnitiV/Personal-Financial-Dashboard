@@ -24,6 +24,12 @@ namespace FinanceApp.Infrastructure.Repositories
                 .ExecuteDeleteAsync();
         }
 
+        public async Task<Transaction> GetTransactionByIdAsync(int transactionId, string userId)
+        {
+            return await _context.Transactions.FirstOrDefaultAsync(t => t.Id == transactionId && t.UserId == userId);
+        }
+
+
         public Task<List<Transaction>> GetAllTransactionsAsync(string userId)
         {
             return _context.Transactions
@@ -39,12 +45,6 @@ namespace FinanceApp.Infrastructure.Repositories
                             t.Date.Month == date.Month)
                 .ToListAsync();
         }
-
-        public async Task<Transaction> GetTransactionByIdAsync(int transactionId, string userId)
-        {
-            return await _context.Transactions.FirstOrDefaultAsync(t => t.Id == transactionId && t.UserId == userId);
-        }
-
         public async Task UpdateTransactionAsync(Transaction transaction)
         {
             await _context.Transactions.ExecuteUpdateAsync(t => t

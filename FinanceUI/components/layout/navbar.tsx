@@ -10,8 +10,6 @@ export default async function Navbar() {
         isAuthenticated(),
         getMe()
     ]);
-    console.log("Navbar - isAuth:", isAuth, "userSession:", userSession);
-
     return (
         <nav className="navbar navbar-expand-lg ps-3 pe-3 sticky-top shadow-sm z-1 bg-body z-2 border-bottom">
             <div className="container-fluid">

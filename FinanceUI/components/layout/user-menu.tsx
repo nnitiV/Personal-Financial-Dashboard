@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { handleLogout } from "@/features/auth/services/auth-service";
+import { URL } from "@/constants";
 
 export default function UserMenu({ profilePictureUrl }: { profilePictureUrl: string }) {
     const [isOpen, setIsOpen] = useState(false);
     const toggleDropdown = () => setIsOpen(!isOpen);
-
+    const newProfilePictureUrl = URL + profilePictureUrl.slice(22)
     return (
         <>
             <style jsx>{`
@@ -29,7 +30,7 @@ export default function UserMenu({ profilePictureUrl }: { profilePictureUrl: str
                 >
                     {profilePictureUrl ? (
                         <img
-                            src={profilePictureUrl}
+                            src={newProfilePictureUrl}
                             alt="Profile"
                             className="rounded-circle shadow-sm"
                             style={{ width: "50px", height: "50px", objectFit: "cover" }}

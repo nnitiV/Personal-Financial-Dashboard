@@ -2,6 +2,7 @@
 using FinanceApp.Application.Interfaces;
 using FinanceApp.Application.Services;
 using FinanceApp.Domain.Entities;
+using FinanceApp.Domain.Enum;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -106,12 +107,71 @@ namespace FinanceApp.API.Controllers
             }
 
             User user = await _userManager.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier));
+            if (user == null)
+            {
+                return Unauthorized("User not found.");
+            }
+
+            Transaction transactionToDelete = await _transactionService.GetTransactionById(id, user.Id);
+            if(transactionToDelete == null)
+            {
+                return NotFound("Transaction with id " + id + " not found.");
+
+            }
+
+            Category category = await _categoryRepository.GetCategoryByIdAsync(transactionToDelete.CategoryId.Value, user.Id);
+            if(category == null)
+            {
+                return BadRequest("Category associated with transaction id " + id + " not found.");
+            }
+
+            if (transactionToDelete.WalletId == null)
+            {
+                return BadRequest("Transaction with id " + id + " has no associated wallet.");
+            }
+
+            Wallet wallet = await _walletRepository.GetWalletByIdAsync(transactionToDelete.WalletId.Value, user.Id);
+            if(wallet == null)
+            {
+                return BadRequest("Wallet associated with transaction id " + id + " not found.");
+            }
+
+            Wallet walletDestination = null;
+            if(transactionToDelete.WalletDestinationId.HasValue && transactionToDelete.WalletDestinationId != 0)
+            {
+                walletDestination = await _walletRepository.GetWalletByIdAsync(transactionToDelete.WalletDestinationId.Value, user.Id);
+            }
+            if(wallet != null)
+            {
+                if(walletDestination != null)
+                {
+                    wallet.Balance += transactionToDelete.Amount;
+                    walletDestination.Balance -= transactionToDelete.Amount;
+                } 
+                else
+                {
+                    if(category.TransactionType == TransactionType.Expense)
+                    {
+                        wallet.Balance += transactionToDelete.Amount;
+                    } 
+                    else if(category.TransactionType == TransactionType.Income)
+                    {
+                        wallet.Balance -= transactionToDelete.Amount;
+                    }
+                }
+            }
+
+            await _walletRepository.UpdateWalletAsync(wallet);
+            if(walletDestination != null) { 
+                await _walletRepository.UpdateWalletAsync(walletDestination);
+            }
 
             bool wasDeleted = await _transactionService.DeleteTransactionById(user.Id, id);
             if (!wasDeleted)
             {
                 return BadRequest("Failed to delete transaction with id " + id);
             }
+
             return Ok(id);
         }
         [Authorize] 

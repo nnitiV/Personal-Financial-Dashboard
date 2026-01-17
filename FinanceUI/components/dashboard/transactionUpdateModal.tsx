@@ -25,7 +25,7 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
         }))
         else setTransactionToUpdate(prevTransaction => ({
             ...prevTransaction,
-            walletDestinationId: 0
+            walletDestinationId: null
         }))
     }
 
@@ -120,8 +120,8 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                             </div>
                             <div className="form-check">
                                 <input className="form-check-input" type="checkbox" checked={hasDestination}
-                                    onChange={(e) => handleCheckboxCheck(e.target.checked)} id="checkDefault" />
-                                <label className="form-check-label" htmlFor="checkDefault">
+                                    onChange={(e) => handleCheckboxCheck(e.target.checked)} id="check" />
+                                <label className="form-check-label" htmlFor="check">
                                     Will it be sent to another Wallet?
                                 </label>
                             </div>
@@ -133,8 +133,8 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                             ...prevTransaction,
                                             walletDestinationId: Number(e.target.value)
                                         }))}
-                                        defaultValue={transactionToUpdate.walletDestinationId}
-                                        value={transactionToUpdate.walletDestinationId}
+                                        defaultValue={transactionToUpdate.walletDestinationId ? transactionToUpdate.walletDestinationId : 0}
+                                        value={transactionToUpdate.walletDestinationId ? transactionToUpdate.walletDestinationId : 0}
                                     >
                                         <option value={0}>Select wallet</option>
                                         {wallets.length > 0 &&

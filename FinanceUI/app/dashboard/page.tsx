@@ -96,7 +96,7 @@ export type Transaction = {
     categoryId: number | null,
     amount: number,
     walletId: number,
-    walletDestinationId?: number,
+    walletDestinationId?: number | null,
     userId: string,
     date: Date,
 }
@@ -466,6 +466,7 @@ export default function DashboardPage() {
             setWallet(userWallets[0]);
             setWallets(userWallets);
             const userTransactions: Transaction[] = await getAllTransactions();
+            console.log(userTransactions);
             const filteredTransactions = userTransactions.filter(transaction => transaction.walletId != userWallets[0].id || transaction.walletDestinationId == userWallets[0].id)
             setTransactions(filteredTransactions);
             requestSort(null);

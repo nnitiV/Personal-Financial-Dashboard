@@ -51,6 +51,7 @@ namespace FinanceApp.Infrastructure.Repositories
                 .SetProperty(p => p.Amount, transaction.Amount)
                 .SetProperty(p => p.CategoryId, transaction.CategoryId)
                 .SetProperty(p => p.WalletId, transaction.WalletId)
+                .SetProperty(p => p.WalletDestinationId, transaction.WalletDestinationId)
                 .SetProperty(p => p.UpdatedAt, DateTime.UtcNow)
             );
         }

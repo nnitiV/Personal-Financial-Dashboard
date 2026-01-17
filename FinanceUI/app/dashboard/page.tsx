@@ -300,8 +300,6 @@ export default function DashboardPage() {
                     return w;
                 }));
                 setWallet(prevWallet => {
-                    if (!prevWallet) return null;
-
                     // Is the selected wallet the Origin?
                     if (prevWallet.id === transactionCreation.walletId) {
                         let newBalance = prevWallet.balance;
@@ -350,12 +348,56 @@ export default function DashboardPage() {
         setUpdatingTransaction(true);
         try {
             await updateTransaction(transactionToUpdate);
+            setWallets(prev => prev.map(w => {
+                if (w.id === transactionToUpdate.walletId) {
+                    let newBalance = w.balance;
+
+                    if (transactionToUpdate.walletDestinationId) {
+                        newBalance -= transactionToUpdate.amount;
+                    } else {
+                        const isIncome = categories.find(c => c.id === transactionToUpdate.categoryId)?.transactionType === 1;
+                        if (isIncome) newBalance += transactionToUpdate.amount;
+                        else newBalance -= transactionToUpdate.amount;
+                    }
+                    console.log("Wallet origin final balance:", newBalance);
+                    return { ...w, balance: newBalance };
+                }
+
+                if (transactionToUpdate.walletDestinationId && w.id === transactionToUpdate.walletDestinationId) {
+                    console.log("Wallet destination final balance:", w.balance + transactionToUpdate.amount);
+                    return { ...w, balance: w.balance + transactionToUpdate.amount };
+                }
+
+                return w;
+            }));
+            setWallet(prevWallet => {
+                if (prevWallet.id === transactionToUpdate.walletId) {
+                    let newBalance = prevWallet.balance;
+
+                    if (transactionToUpdate.walletDestinationId) {
+                        newBalance -= transactionToUpdate.amount;
+                    } else {
+                        const isIncome = categories.find(c => c.id === transactionToUpdate.categoryId)?.transactionType === 1;
+                        if (isIncome) newBalance += transactionToUpdate.amount;
+                        else newBalance -= transactionToUpdate.amount;
+                    }
+                    return { ...prevWallet, balance: newBalance };
+                }
+
+                if (transactionToUpdate.walletDestinationId && prevWallet.id === transactionToUpdate.walletDestinationId) {
+                    return { ...prevWallet, balance: prevWallet.balance + transactionToUpdate.amount };
+                }
+
+                return prevWallet;
+            });
+
             const updatedList = transactions.map(t =>
                 t.id === transactionToUpdate.id ? transactionToUpdate : t
             );
             setTransactions(updatedList);
             document.getElementById("closeTransactionUpdateModal")?.click();
         } catch (error) {
+            setError((error as Error).message);
             console.error(error);
         }
         setUpdatingTransaction(false);
@@ -1028,7 +1070,7 @@ export default function DashboardPage() {
                         handleTransactionCreation={handleTransactionCreation} setTransactionCreation={setTransactionCreation} isCreating={isCreating} />
                     <TransactionUpdateModal deleteTransactionRow={deleteTransactionRow} deletingTransaction={deletingTransaction} updatingTransaction={updatingTransaction}
                         setTransactionToUpdate={setTransactionToUpdate} transactionToUpdate={transactionToUpdate} wallets={wallets} updateTransaction={sendTransactionToUpdate}
-                        categories={categories}
+                        categories={categories} error={error}
                     />
                     <ConfirmDeletionModal deleteById={deleteWithId} isDeleting={isDeleting} />
                     <ToastContainer

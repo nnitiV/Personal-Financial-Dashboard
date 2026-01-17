@@ -10,10 +10,11 @@ type props = {
     categories: Category[];
     transactionToUpdate: Transaction;
     setTransactionToUpdate: Dispatch<SetStateAction<Transaction>>;
+    error: string;
 }
 
 export function TransactionUpdateModal({ deleteTransactionRow, deletingTransaction, updateTransaction, wallets, setTransactionToUpdate,
-    transactionToUpdate, updatingTransaction, categories
+    transactionToUpdate, updatingTransaction, categories, error
 }: props) {
     const [hasDestination, setHasDestination] = useState<boolean>(false);
     const handleCheckboxCheck = (checked: boolean) => {
@@ -52,6 +53,11 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                         <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div className="modal-body">
+                        {error &&
+                            <p className="text-danger bg-danger-subtle py-3 text-center rounded fw-bold">
+                                {error}
+                            </p>
+                        }
                         <form id="create-wallet-form" onSubmit={e => updateTransaction(e)}>
                             <div className="mb-3">
                                 <label htmlFor="recipient-name" className="col-form-label">Amount:</label>

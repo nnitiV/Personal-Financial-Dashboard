@@ -46,9 +46,86 @@ namespace FinanceApp.API.Controllers
             }
 
             User user = await _userManager.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier));
-            int categoryId = transactionToUpdateDto.CategoryId.Value, walletId = transactionToUpdateDto.WalletId.Value;
-            Wallet wallet = await _walletRepository.GetWalletByIdAsync(walletId, user.Id);
-            Category category = await _categoryRepository.GetCategoryByIdAsync(categoryId, user.Id);
+            if(user == null)
+            {
+                return Unauthorized("User not found.");
+            }
+
+            int id = transactionToUpdateDto.Id;
+            Transaction oldTransaction = await _transactionService.GetTransactionById(id, user.Id);
+            if (oldTransaction == null)
+            {
+                return NotFound("Transaction with id " + id + " not found.");
+
+            }
+
+            Category category = await _categoryRepository.GetCategoryByIdAsync(transactionToUpdateDto.CategoryId.Value, user.Id);
+            if (category == null)
+            {
+                return BadRequest("Category associated with transaction id " + id + " not found.");
+            }
+
+            Wallet wallet = await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletId.Value, user.Id);
+            if (wallet == null)
+            {
+                return BadRequest("Wallet associated with transaction id " + id + " not found.");
+            }
+
+            Wallet oldWallet = null;
+            if(oldTransaction.WalletId != transactionToUpdateDto.WalletId)
+            {
+                oldWallet = await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletId.Value, user.Id);
+            }
+
+            if(oldTransaction.CategoryId == transactionToUpdateDto.CategoryId)
+            {
+                if(oldTransaction.WalletId == transactionToUpdateDto.WalletId)
+                {
+                    decimal amountDifference = transactionToUpdateDto.Amount - oldTransaction.Amount;
+                    if(category.TransactionType == TransactionType.Expense)
+                    {
+                        wallet.Balance -= amountDifference;
+                    }
+                    else if(category.TransactionType == TransactionType.Income)
+                    {
+                        wallet.Balance += amountDifference;
+                    }
+                }
+                else if(oldWallet != null)
+                {
+                    if(oldTransaction.Amount == transactionToUpdateDto.Amount) { 
+                        if (category.TransactionType == TransactionType.Expense)
+                        {
+                            oldWallet.Balance += transactionToUpdateDto.Amount;
+                            wallet.Balance -= transactionToUpdateDto.Amount;
+                        }
+                        else if (category.TransactionType == TransactionType.Income)
+                        {
+                            oldWallet.Balance -= transactionToUpdateDto.Amount;
+                            wallet.Balance += transactionToUpdateDto.Amount;
+                        }
+                    }
+                    else
+                    {
+                        if (category.TransactionType == TransactionType.Expense)
+                        {
+                            oldWallet.Balance += oldTransaction.Amount;
+                            wallet.Balance -= transactionToUpdateDto.Amount;
+                        }
+                        else if (category.TransactionType == TransactionType.Income)
+                        {
+                            oldWallet.Balance -= oldTransaction.Amount;
+                            wallet.Balance += transactionToUpdateDto.Amount;
+                        }
+                    }
+                }
+            }
+
+            await _walletRepository.UpdateWalletAsync(wallet);
+            if(oldWallet != null)
+            {
+                await _walletRepository.UpdateWalletAsync(oldWallet);
+            }   
 
             Transaction transaction = new Transaction
             {
@@ -76,9 +153,29 @@ namespace FinanceApp.API.Controllers
             }
 
             User user = await _userManager.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier));
-            int categoryId = transactionRequestDto.CategoryId.Value, walletId = transactionRequestDto.WalletId.Value;
-            Wallet wallet = await _walletRepository.GetWalletByIdAsync(walletId, user.Id); 
-            Category category = await _categoryRepository.GetCategoryByIdAsync(categoryId, user.Id);
+            if (user == null)
+            {
+                return Unauthorized("User not found.");
+            }
+
+            int id = transactionRequestDto.Id.Value;
+
+            Category category = await _categoryRepository.GetCategoryByIdAsync(transactionRequestDto.CategoryId.Value, user.Id);
+            if (category == null)
+            {
+                return BadRequest("Category associated with transaction id " + id + " not found.");
+            }
+
+            if (transactionRequestDto.WalletId == null)
+            {
+                return BadRequest("Transaction with id " + id + " has no associated wallet.");
+            }
+
+            Wallet wallet = await _walletRepository.GetWalletByIdAsync(transactionRequestDto.WalletId.Value, user.Id);
+            if (wallet == null)
+            {
+                return BadRequest("Wallet associated with transaction id " + id + " not found.");
+            }
 
             Transaction transaction = new Transaction
             {

@@ -277,18 +277,66 @@ export default function DashboardPage() {
         try {
             const result = await addTransaction(transactionCreation);
             if (result) {
+                setWallets(prev => prev.map(w => {
+                    if (w.id === transactionCreation.walletId) {
+                        let newBalance = w.balance;
+
+                        if (transactionCreation.walletDestinationId) {
+                            newBalance -= transactionCreation.amount;
+                        } else {
+                            const isIncome = categories.find(c => c.id === transactionCreation.categoryId)?.transactionType === 1;
+                            if (isIncome) newBalance += transactionCreation.amount;
+                            else newBalance -= transactionCreation.amount;
+                        }
+                        console.log("Wallet origin final balance:", newBalance);
+                        return { ...w, balance: newBalance };
+                    }
+
+                    if (transactionCreation.walletDestinationId && w.id === transactionCreation.walletDestinationId) {
+                        console.log("Wallet destination final balance:", w.balance + transactionCreation.amount);
+                        return { ...w, balance: w.balance + transactionCreation.amount };
+                    }
+
+                    return w;
+                }));
+                setWallet(prevWallet => {
+                    if (!prevWallet) return null;
+
+                    // Is the selected wallet the Origin?
+                    if (prevWallet.id === transactionCreation.walletId) {
+                        let newBalance = prevWallet.balance;
+
+                        if (transactionCreation.walletDestinationId) {
+                            newBalance -= transactionCreation.amount; // Transfer Out
+                        } else {
+                            const isIncome = categories.find(c => c.id === transactionCreation.categoryId)?.transactionType === 1;
+                            if (isIncome) newBalance += transactionCreation.amount;
+                            else newBalance -= transactionCreation.amount;
+                        }
+                        return { ...prevWallet, balance: newBalance };
+                    }
+
+                    // Is the selected wallet the Destination?
+                    if (transactionCreation.walletDestinationId && prevWallet.id === transactionCreation.walletDestinationId) {
+                        return { ...prevWallet, balance: prevWallet.balance + transactionCreation.amount };
+                    }
+
+                    return prevWallet;
+                });
                 const userTransactions: Transaction[] = await getAllTransactions();
                 const filteredList = userTransactions.filter(transaction =>
                     transaction.walletId == wallet?.id || transaction.walletDestinationId == wallet?.id
                 );
                 setTransactions(filteredList);
                 document.getElementById('close-transaction-modal')?.click();
+
                 setTransactionCreation({
                     categoryId: 0,
                     walletId: 0,
                     amount: 0,
                     walletDestinationId: 0
                 });
+                toast.success("Transaction created successfully!");
             }
         } catch (e) {
             console.error("Error.");

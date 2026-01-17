@@ -10,7 +10,7 @@ export default async function Home() {
         <p className="fs-4 text-muted">The easiest way to manage your money.</p>
         <div className="mt-4 row g-2 justify-content-around">
           {isAuth ? (
-            <Link href="/dashboard" className="btn btn-primary btn-lg">Go to your dashboard</Link>
+            <Link href="/dashboard" className="btn btn-primary btn-lg" style={{ maxWidth: "250px" }}>Go to your dashboard</Link>
           ) : (
             <>
               <Link href="/register" className="btn btn-primary btn-lg" style={{ "maxWidth": "10vw", "minWidth": "175px" }}>Get Started</Link>

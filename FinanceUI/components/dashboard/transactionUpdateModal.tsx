@@ -71,7 +71,7 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                 <select className="form-select" aria-label="Default select example"
                                     onChange={(e) => setTransactionToUpdate(prevTransaction => ({
                                         ...prevTransaction,
-                                        walletId: Number(e.target.value)
+                                        walletId: Number(e.target.value),
                                     }))}
                                     defaultValue={transactionToUpdate.walletId}
                                     value={transactionToUpdate.walletId}
@@ -83,6 +83,8 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                                 return (
                                                     <option key={wallet.id} selected value={wallet.id}>{wallet.name}</option>
                                                 )
+                                            } else if (wallet.id == transactionToUpdate.walletDestinationId) {
+                                                return;
                                             } else {
                                                 return (
                                                     <option key={wallet.id} value={wallet.id}>{wallet.name}</option>
@@ -109,7 +111,8 @@ export function TransactionUpdateModal({ deleteTransactionRow, deletingTransacti
                                                 return (
                                                     <option key={category.id} selected value={category.id}>{category.name}</option>
                                                 )
-                                            } else {
+                                            }
+                                            else {
                                                 return (
                                                     <option key={category.id} value={category.id}>{category.name}</option>
                                                 )

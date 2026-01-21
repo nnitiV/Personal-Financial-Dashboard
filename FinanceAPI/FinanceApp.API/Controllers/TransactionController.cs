@@ -103,6 +103,7 @@ namespace FinanceApp.API.Controllers
                 walletDestination = await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletDestinationId.Value, user.Id);
             }
 
+            return BadRequest("First Request");
             if (walletDestination != null && walletDestination.Id != oldTransaction.WalletDestinationId)
             {
                 walletDestination.Balance += transactionToUpdateDto.Amount;
@@ -111,6 +112,11 @@ namespace FinanceApp.API.Controllers
             if (oldWalletDestination != null && oldWalletDestination.Id != transactionToUpdateDto.WalletDestinationId)
             {
                 oldWalletDestination.Balance -= oldTransaction.Amount;
+            }
+
+            if(walletDestination != null && walletDestination.Id == oldTransaction.Wallet.Id)
+            {
+                walletDestination.Balance += oldTransaction.Amount;
             }
 
             if (oldTransaction.WalletId == transactionToUpdateDto.WalletId) // Same Wallet
@@ -140,6 +146,7 @@ namespace FinanceApp.API.Controllers
                                 if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
                                 oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
                                 {
+                                    return BadRequest("Second Request");
                                     walletDestination.Balance += difference;
                                 }
                             }

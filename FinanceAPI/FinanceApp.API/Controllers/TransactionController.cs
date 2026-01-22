@@ -90,6 +90,20 @@ namespace FinanceApp.API.Controllers
                 wallet.Balance += transactionToUpdateDto.Amount;
             }
 
+            await _walletRepository.UpdateWalletAsync(wallet);
+            if(walletDestination != null)
+            {
+                await _walletRepository.UpdateWalletAsync(walletDestination);
+            }
+            if (oldWallet != null)
+            {
+                await _walletRepository.UpdateWalletAsync(oldWallet);
+            }
+            if (oldWalletDestination != null)
+            {
+                await _walletRepository.UpdateWalletAsync(oldWalletDestination);
+            }
+
             Transaction transaction = new Transaction
             {
                 CategoryId = transactionToUpdateDto.CategoryId,

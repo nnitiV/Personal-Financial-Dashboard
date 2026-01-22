@@ -8,7 +8,7 @@ import { URL } from "@/constants";
 export default function UserMenu({ profilePictureUrl }: { profilePictureUrl: string }) {
     const [isOpen, setIsOpen] = useState(false);
     const toggleDropdown = () => setIsOpen(!isOpen);
-    const newProfilePictureUrl = URL + profilePictureUrl.slice(22)
+    const newProfilePictureUrl = profilePictureUrl != null && URL + profilePictureUrl.slice(22)
     return (
         <>
             <style jsx>{`

@@ -103,7 +103,6 @@ namespace FinanceApp.API.Controllers
                 walletDestination = await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletDestinationId.Value, user.Id);
             }
 
-            return BadRequest("First Request");
             if (walletDestination != null && walletDestination.Id != oldTransaction.WalletDestinationId)
             {
                 walletDestination.Balance += transactionToUpdateDto.Amount;
@@ -113,7 +112,7 @@ namespace FinanceApp.API.Controllers
             {
                 oldWalletDestination.Balance -= oldTransaction.Amount;
             }
-
+            
             if(walletDestination != null && walletDestination.Id == oldTransaction.Wallet.Id)
             {
                 walletDestination.Balance += oldTransaction.Amount;
@@ -146,7 +145,6 @@ namespace FinanceApp.API.Controllers
                                 if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
                                 oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
                                 {
-                                    return BadRequest("Second Request");
                                     walletDestination.Balance += difference;
                                 }
                             }
@@ -167,14 +165,14 @@ namespace FinanceApp.API.Controllers
                     {
                         if (walletDestination != null) // Same Amount - Same Category - Same Wallet - There is a wallet destination
                         {
-                            if (oldWalletDestination == null)
+                            if (oldWalletDestination == null && category.TransactionType == TransactionType.Income)
                             {
                                 wallet.Balance -= (transactionToUpdateDto.Amount + oldTransaction.Amount);
                             }
                         }
                         else if (oldWalletDestination != null) // Same Amount - Same Category - Same Wallet - There is no wallet destination & There was a wallet destination
                         {
-                            if (category.TransactionType == TransactionType.Expense)
+                            if (category.TransactionType == TransactionType.Expense && wallet.Id != oldTransaction.WalletId)
                             {
                                 wallet.Balance -= (transactionToUpdateDto.Amount + oldTransaction.Amount);
                             }
@@ -281,8 +279,7 @@ namespace FinanceApp.API.Controllers
                             }
                             wallet.Balance -= transactionToUpdateDto.Amount;
                             decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            if((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
-                                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
+                            if(oldTransaction.WalletDestinationId == walletDestination.Id)
                             {
                                 walletDestination.Balance += difference;
                             }
@@ -323,6 +320,21 @@ namespace FinanceApp.API.Controllers
                             {
                                 walletDestination.Balance += difference;
 
+                            }
+                        }
+                        else if (oldWalletDestination != null)
+                        {
+                            if (category.TransactionType == TransactionType.Expense && wallet.Id != oldTransaction.WalletId)
+                            {
+                                wallet.Balance -= (transactionToUpdateDto.Amount);
+                            }
+                            else if (category.TransactionType == TransactionType.Income && wallet.Id != oldTransaction.WalletId)
+                            {
+                                wallet.Balance += (transactionToUpdateDto.Amount);
+                            }
+                            if(oldWallet != null && oldWallet.Id != wallet.Id && oldCategory.TransactionType == TransactionType.Expense)
+                            {
+                                oldWallet.Balance += oldTransaction.Amount;
                             }
                         }
                     }

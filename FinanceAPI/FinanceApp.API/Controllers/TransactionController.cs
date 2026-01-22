@@ -51,397 +51,43 @@ namespace FinanceApp.API.Controllers
                 return Unauthorized("User not found.");
             }
 
-            int id = transactionToUpdateDto.Id;
-            Transaction oldTransaction = await _transactionService.GetTransactionById(id, user.Id);
-            if (oldTransaction == null)
-            {
-                return NotFound("Transaction with id " + id + " not found.");
-
-            }
-
             Category category = await _categoryRepository.GetCategoryByIdAsync(transactionToUpdateDto.CategoryId.Value, user.Id);
-            if (category == null)
-            {
-                return BadRequest("Category associated with transaction id " + id + " not found.");
-            }
-
             Wallet wallet = await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletId.Value, user.Id);
-            if (wallet == null)
-            {
-                return BadRequest("Wallet associated with transaction id " + id + " not found.");
-            }
-
-            Wallet oldWallet = null;
-            if (oldTransaction.WalletId != transactionToUpdateDto.WalletId)
-            {
-                oldWallet = await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletId.Value, user.Id);
-            }
-
-            Category oldCategory = await _categoryRepository.GetCategoryByIdAsync(oldTransaction.CategoryId.Value, user.Id);
-            if (oldCategory == null)
-            {
-                return BadRequest("Old category associated with transaction id " + id + " not found.");
-            }
-
-            if (oldTransaction.WalletId == transactionToUpdateDto.WalletId &&
-                oldTransaction.Amount == transactionToUpdateDto.Amount &&
-                oldTransaction.CategoryId == transactionToUpdateDto.CategoryId &&
-                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
-            {
-                return BadRequest("No changes detected in the transaction.");
-            }
-
-            Wallet oldWalletDestination = null;
-            if (oldTransaction.WalletDestinationId.HasValue && oldTransaction.WalletDestinationId > 0)
-            {
-                oldWalletDestination = await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletDestinationId.Value, user.Id);
-            }
-
-            Wallet walletDestination = null;
-            if (transactionToUpdateDto.WalletDestinationId.HasValue && transactionToUpdateDto.WalletDestinationId > 0)
-            {
-                walletDestination = await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletDestinationId.Value, user.Id);
-            }
-
-            if (walletDestination != null && walletDestination.Id != oldTransaction.WalletDestinationId)
-            {
-                walletDestination.Balance += transactionToUpdateDto.Amount;
-            }
-
-            if (oldWalletDestination != null && oldWalletDestination.Id != transactionToUpdateDto.WalletDestinationId)
-            {
-                oldWalletDestination.Balance -= oldTransaction.Amount;
-            }
             
-            if(walletDestination != null && walletDestination.Id == oldTransaction.Wallet.Id)
-            {
-                walletDestination.Balance += oldTransaction.Amount;
-            }
+            // Revert old transaction
+            Transaction oldTransaction = await _transactionService.GetTransactionById(transactionToUpdateDto.Id, user.Id);
+            Category oldCategory = transactionToUpdateDto.CategoryId == oldTransaction.CategoryId ? category : await _categoryRepository.GetCategoryByIdAsync(oldTransaction.CategoryId.Value, user.Id);
+            Wallet oldWallet = transactionToUpdateDto.WalletId == oldTransaction.WalletId ? wallet : await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletId.Value, user.Id);
+            Wallet oldWalletDestination = oldTransaction.WalletDestinationId == null ? null : await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletDestinationId.Value, user.Id);
 
-            if (oldTransaction.WalletId == transactionToUpdateDto.WalletId) // Same Wallet
-            {
-                if (oldTransaction.CategoryId == transactionToUpdateDto.CategoryId) // Same Category - Same Wallet
-                {
-                    if (oldTransaction.Amount != transactionToUpdateDto.Amount) // Different Amount - Same Category - Same Wallet 
-                    {
-                        if (walletDestination == null && oldWalletDestination == null) // Different Amount - Same Category - Same Wallet - No Wallet Destination
-                        {
-                            decimal amountDifference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance -= amountDifference;
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                wallet.Balance += amountDifference;
-                            }
-                        }
-                        else
-                        {
-                            if (walletDestination != null) // Different Amount - Same Category - Same Wallet - There is a wallet destination
-                            {
-                                decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                                wallet.Balance -= difference;
-                                if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
-                                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
-                                {
-                                    walletDestination.Balance += difference;
-                                }
-                            }
-                            else if (oldWalletDestination != null) // Same Amount - Same Category - Same Wallet - There is no wallet destination & There was a wallet destination
-                            {
-                                if (category.TransactionType == TransactionType.Expense)
-                                {
-                                    wallet.Balance -= (transactionToUpdateDto.Amount + oldTransaction.Amount);
-                                }
-                                else if (category.TransactionType == TransactionType.Income)
-                                {
-                                    wallet.Balance += (transactionToUpdateDto.Amount + oldTransaction.Amount);
-                                }
-                            }
-                        }
-                    }
-                    else // Same Amount - Same Category - Same Wallet
-                    {
-                        if (walletDestination != null) // Same Amount - Same Category - Same Wallet - There is a wallet destination
-                        {
-                            if (oldWalletDestination == null && category.TransactionType == TransactionType.Income)
-                            {
-                                wallet.Balance -= (transactionToUpdateDto.Amount + oldTransaction.Amount);
-                            }
-                        }
-                        else if (oldWalletDestination != null) // Same Amount - Same Category - Same Wallet - There is no wallet destination & There was a wallet destination
-                        {
-                            if (category.TransactionType == TransactionType.Expense && wallet.Id != oldTransaction.WalletId)
-                            {
-                                wallet.Balance -= (transactionToUpdateDto.Amount + oldTransaction.Amount);
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                wallet.Balance += (transactionToUpdateDto.Amount + oldTransaction.Amount);
-                            }
-                        }
-                    }
-                }
-                else // Different Category - Same Wallet
-                {
-                    if (oldTransaction.Amount != transactionToUpdateDto.Amount) // Different Amount - Different Category - Same Wallet
-                    {
-                        if(walletDestination == null && oldWalletDestination == null)
-                        {
-                            // Revert old transaction 
-                            if (oldCategory.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance += oldTransaction.Amount;
-                            }
-                            else
-                            {
-                                wallet.Balance -= oldTransaction.Amount;
-                            }
-                            // Apply new transaction
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance -= transactionToUpdateDto.Amount;
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                wallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                        }
-                        else if(walletDestination != null) 
-                        {
-                            decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            wallet.Balance -= difference;
-                            if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
-                                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
-                            {
-                                walletDestination.Balance += difference;
-                            }
-                        }
-                    }
-                    else // Same Amount - Different Category - Same Wallet
-                    {
-                        if(walletDestination == null && oldWalletDestination == null) 
-                        {
-                            // Revert old transaction 
-                            if (oldCategory.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance += oldTransaction.Amount;
-                            }
-                            else
-                            {
-                                wallet.Balance -= oldTransaction.Amount;
-                            }
-                            // Apply new transaction
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance -= transactionToUpdateDto.Amount;
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                wallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                        }
-                    }
-                }
-            }
-            else // Different Wallet
-            {
-                if (oldTransaction.CategoryId == transactionToUpdateDto.CategoryId) // Same Category - Different Wallet
-                {
-                    if (oldTransaction.Amount != transactionToUpdateDto.Amount) // Different Amount - Same Category - Different Wallet
-                    {
-                        if(walletDestination == null && oldWalletDestination == null) 
-                        {
-                            // Revert old transaction & Apply new transaction
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                if (oldWallet != null)
-                                {
-                                    oldWallet.Balance += oldTransaction.Amount;
-                                }
-                                wallet.Balance -= transactionToUpdateDto.Amount;
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                if (oldWallet != null)
-                                {
-                                    oldWallet.Balance -= oldTransaction.Amount;
-                                }
-                                wallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                        }
-                        else if (walletDestination != null) 
-                        {
-                            if(oldWallet != null)
-                            {
-                                oldWallet.Balance += oldTransaction.Amount;
-                            }
-                            wallet.Balance -= transactionToUpdateDto.Amount;
-                            decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            if(oldTransaction.WalletDestinationId == walletDestination.Id)
-                            {
-                                walletDestination.Balance += difference;
-                            }
-                        }
-                    }
-                    else // Same Amount - Same Category - Different Wallet
-                    {
-                        if(walletDestination == null && oldWalletDestination == null) // Same Amount - Same Category - Different Wallet - No Wallet Destination
-                        {
-                            // Revert old transaction & Apply new transaction
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                if (oldWallet != null)
-                                {
-                                    oldWallet.Balance += oldTransaction.Amount;
-                                }
-                                wallet.Balance -= transactionToUpdateDto.Amount;
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                if (oldWallet != null)
-                                {
-                                    oldWallet.Balance -= oldTransaction.Amount;
-                                }
-                                wallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                        }
-                        else if(walletDestination != null)
-                        {
-                            wallet.Balance -= transactionToUpdateDto.Amount;
-                            if(oldWallet != null && oldWallet.Id != walletDestination.Id)
-                            {
-                                oldWallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                            decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
-                                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
-                            {
-                                walletDestination.Balance += difference;
-
-                            }
-                        }
-                        else if (oldWalletDestination != null)
-                        {
-                            if (category.TransactionType == TransactionType.Expense && wallet.Id != oldTransaction.WalletId)
-                            {
-                                wallet.Balance -= (transactionToUpdateDto.Amount);
-                            }
-                            else if (category.TransactionType == TransactionType.Income && wallet.Id != oldTransaction.WalletId)
-                            {
-                                wallet.Balance += (transactionToUpdateDto.Amount);
-                            }
-                            if(oldWallet != null && oldWallet.Id != wallet.Id && oldCategory.TransactionType == TransactionType.Expense)
-                            {
-                                oldWallet.Balance += oldTransaction.Amount;
-                            }
-                        }
-                    }
-                }
-                else // Different Category - Different Wallet
-                {
-                    if (oldTransaction.Amount != transactionToUpdateDto.Amount) // Different Amount - Different Category - Different Wallet
-                    {
-                        if(walletDestination == null && oldWalletDestination == null)
-                        {
-                            // Revert old transaction 
-                            if (oldCategory.TransactionType == TransactionType.Expense)
-                            {
-                                if (oldWallet != null)
-                                {
-                                    oldWallet.Balance += oldTransaction.Amount;
-                                }
-                            }
-                            else if (oldCategory.TransactionType == TransactionType.Income)
-                            {
-                                if (oldWallet != null)
-                                {
-                                    oldWallet.Balance -= oldTransaction.Amount;
-                                }
-                            }
-                            // Apply new transaction
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance -= transactionToUpdateDto.Amount;
-                            }
-                            else if (category.TransactionType == TransactionType.Income)
-                            {
-                                wallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                        }
-                        else if(walletDestination != null ) 
-                        { 
-                            wallet.Balance -= transactionToUpdateDto.Amount;
-                            if(oldWallet != null )
-                            {
-                                oldWallet.Balance += oldTransaction.Amount;
-                            }
-                            decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
-                                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
-                            {
-                                walletDestination.Balance += difference;
-                            }
-                        }
-                    }
-                    else // Same Amount - Different Category - Different Wallelt
-                    {
-                        if(walletDestination == null && oldWalletDestination == null) // Same Amount - Different Category - Different Wallelt - No wallet destination
-                        {
-                            // Revert Old Transaction
-                            if (oldWallet != null)
-                            {
-                                if (oldCategory.TransactionType == TransactionType.Expense)
-                                {
-                                    oldWallet.Balance += oldTransaction.Amount;
-                                }
-                                else
-                                {
-                                    oldWallet.Balance -= oldTransaction.Amount;
-                                }
-                            }
-
-                            // Apply New Transaction
-                            if (category.TransactionType == TransactionType.Expense)
-                            {
-                                wallet.Balance -= transactionToUpdateDto.Amount;
-                            }
-                            else
-                            {
-                                wallet.Balance += transactionToUpdateDto.Amount;
-                            }
-                        }
-                        else if(walletDestination != null)
-                        {
-                            wallet.Balance -= transactionToUpdateDto.Amount;
-                            if(oldWallet != null)
-                            { 
-                                oldWallet.Balance += oldTransaction.Amount;
-                            }
-                            decimal difference = transactionToUpdateDto.Amount - oldTransaction.Amount;
-                            if ((oldWallet != null && walletDestination.Id != oldWallet.Id && walletDestination.Id != oldTransaction.WalletDestinationId) ||
-                                oldTransaction.WalletDestinationId == transactionToUpdateDto.WalletDestinationId)
-                            {
-                                walletDestination.Balance += difference;
-                            }
-                        }
-                    }
-                }
-            }
-
-            await _walletRepository.UpdateWalletAsync(wallet);
-            if (oldWallet != null)
-            {
-                await _walletRepository.UpdateWalletAsync(oldWallet);
-            }
-            if (walletDestination != null)
-            {
-                await _walletRepository.UpdateWalletAsync(walletDestination);
-            }
             if (oldWalletDestination != null)
             {
-                await _walletRepository.UpdateWalletAsync(oldWalletDestination);
+                oldWalletDestination.Balance -= oldTransaction.Amount;
+                oldWallet.Balance += oldTransaction.Amount;
+            } 
+            else if (oldCategory.TransactionType == TransactionType.Expense) 
+            {
+                oldWallet.Balance += oldTransaction.Amount;
+            } 
+            else
+            {
+                oldWallet.Balance -= oldTransaction.Amount;
+            }
+
+            Wallet walletDestination = transactionToUpdateDto.WalletDestinationId == null ? null : await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletDestinationId.Value, user.Id);
+
+            if (walletDestination != null)
+            {
+                wallet.Balance -= transactionToUpdateDto.Amount;
+                walletDestination.Balance += transactionToUpdateDto.Amount;
+            }
+            else if (category.TransactionType == TransactionType.Expense)
+            {
+                wallet.Balance -= transactionToUpdateDto.Amount;
+            }
+            else
+            {
+                wallet.Balance += transactionToUpdateDto.Amount;
             }
 
             Transaction transaction = new Transaction

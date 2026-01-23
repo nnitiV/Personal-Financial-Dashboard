@@ -1,4 +1,4 @@
-import { CategoryCreation } from "@/app/dashboard/page";
+import { CategoryCreation } from "@/types/dashboard.type";
 import { Dispatch, FormEvent, SetStateAction } from "react";
 
 interface CategoryModalProps {

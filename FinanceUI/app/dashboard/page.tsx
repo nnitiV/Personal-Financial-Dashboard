@@ -1,5 +1,4 @@
 "use client";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { Bar } from "react-chartjs-2";
 import {
     Chart as ChartJS,
@@ -10,19 +9,16 @@ import {
     Tooltip,
     Legend,
 } from 'chart.js';
-import {
-    addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser,
-    updateTransaction
-} from "@/features/auth/services/dashboard-service";
 import WalletCreationModal from "@/components/dashboard/walletCreationModal";
 import CategoryCreationModal from "@/components/dashboard/categoryCreationModal";
 import TransactionCreationModal from "@/components/dashboard/transactionCreationModal";
+import ConfirmDeletionModal from "@/components/dashboard/confirmDeletionModal";
 import { TransactionUpdateModal } from "@/components/dashboard/transactionUpdateModal";
 import Link from "next/link";
-import ConfirmDeletionModal from "@/components/dashboard/confirmDeletionModal";
 import { toast, ToastContainer } from "react-toastify";
-import { Category, CategoryCreation, SortConfig, Transaction, TransactionCreation, Wallet, WalletCreation } from "@/types/dashboard.type";
 import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
+import Loading from "@/components/layout/loading";
+
 ChartJS.register(
     CategoryScale,
     LinearScale,
@@ -136,11 +132,7 @@ export default function DashboardPage() {
         </style>
         <div>
             {isLoading ? (
-                <div className="text-center mt-5 pt-5" >
-                    <div className="spinner-border" role="status">
-                        <span className="visually-hidden">Loading...</span>
-                    </div>
-                </div>
+                <Loading />
             ) : (
                 <>
                     {

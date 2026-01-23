@@ -1,4 +1,4 @@
-import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "@/features/auth/services/dashboard-service";
+import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "../services/dashboardService";
 import { Category, CategoryCreation, SortConfig, Transaction, TransactionCreation, Wallet, WalletCreation } from "@/types/dashboard.type";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";

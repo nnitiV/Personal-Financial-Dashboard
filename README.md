@@ -87,7 +87,7 @@ The repository layer implements safe bulk operations using Entity Framework Core
 
 1.  **Clone the repository**
     ```bash
-    git clone [https://github.com/nnitiV/Personal-Financial-Dashboard.git](https://github.com/nnitiV/Personal-Financial-Dashboard.git)
+    git clone https://github.com/nnitiV/Personal-Financial-Dashboard.git
     ```
 
 2.  **Backend Setup**

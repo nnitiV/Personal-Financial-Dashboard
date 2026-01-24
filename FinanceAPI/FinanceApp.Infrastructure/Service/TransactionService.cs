@@ -222,6 +222,7 @@ namespace FinanceApp.Infrastructure.Service
 
             Transaction transactionToSave = new Transaction
             {
+                Id = transaction.Id,
                 CategoryId = transaction.CategoryId,
                 Category = category,
                 Amount = transaction.Amount,

@@ -67,7 +67,7 @@ export function useDashboard() {
         sortedTransactions,
         sortConfig,
         requestSort
-    } = useTransactions({ wallet, setWallet, wallets, setWallets, categories, transactions, setTransactions, setError, setIsCreating, setIsDeleting });
+    } = useTransactions({ wallet, setWallet, wallets, setWallets, categories, transactions, setTransactions, allTransactions, setAllTransactions, setError, setIsCreating, setIsDeleting });
 
     // All the fetch logic and similars
     useEffect(() => {

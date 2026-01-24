@@ -11,6 +11,8 @@ type useTransactionsProps = {
     setWallets: Dispatch<SetStateAction<Wallet[]>>;
     transactions: Transaction[];
     setTransactions: Dispatch<SetStateAction<Transaction[]>>;
+    allTransactions: Transaction[];
+    setAllTransactions: Dispatch<SetStateAction<Transaction[]>>;
     categories: Category[];
     setError: Dispatch<SetStateAction<string>>;
     setIsCreating: Dispatch<SetStateAction<boolean>>;
@@ -22,6 +24,7 @@ export default function useTransactions({
     wallets, setWallets,
     categories,
     transactions, setTransactions,
+    allTransactions, setAllTransactions,
     setIsCreating,
     setIsDeleting,
     setError,
@@ -108,10 +111,18 @@ export default function useTransactions({
 
                     return prevWallet;
                 });
-                const userTransactions: Transaction[] = await getAllTransactions();
-                const filteredList = userTransactions.filter(transaction =>
+                const userTransactions: Transaction[] = allTransactions;
+
+                // 1. Create the NEW master list first
+                const allTransactionsUpdated = [...userTransactions, result as Transaction];
+
+                // 2. Filter the NEW master list (so the new item appears in the current view)
+                const filteredList = allTransactionsUpdated.filter(transaction =>
                     transaction.walletId == wallet?.id || transaction.walletDestinationId == wallet?.id
                 );
+
+                console.log("All transactions updated: ", allTransactionsUpdated);
+                setAllTransactions(allTransactionsUpdated);
                 setTransactions(filteredList);
                 document.getElementById('close-transaction-modal')?.click();
 
@@ -131,15 +142,15 @@ export default function useTransactions({
     }
 
     const handleTransactionUpdate = async (e: FormEvent) => {
-        e.preventDefault(); // Prevent form submission refresh
+        e.preventDefault();
         setUpdatingTransaction(true);
         setError("");
-
-        // 1. GET SNAPSHOT: Find what the transaction looked like BEFORE the edit
-        const originalTransaction = transactions.find(t => t.id === transactionToUpdate.id);
+        console.log(transactionToUpdate, " | ", allTransactions);
+        // 1. GET SNAPSHOT (Look in master list for safety)
+        const originalTransaction = allTransactions.find(t => t.id === transactionToUpdate.id);
 
         if (!originalTransaction) {
-            setError("Could not find original transaction to update.");
+            setError("Could not find original transaction.");
             setUpdatingTransaction(false);
             return;
         }
@@ -148,65 +159,66 @@ export default function useTransactions({
             // 2. BACKEND UPDATE
             await updateTransaction(transactionToUpdate);
 
-            // 3. FRONTEND STATE UPDATE (Revert Old -> Apply New)
+            // 3. WALLET BALANCE MATH (Your existing logic)
             const updateBalanceLogic = (currentWallet: Wallet) => {
                 let newBalance = currentWallet.balance;
 
-                // --- PHASE A: REVERT THE OLD TRANSACTION (Undo the past) ---
-
-                // If this wallet was the ORIGIN of the old transaction
+                // --- PHASE A: REVERT OLD ---
                 if (currentWallet.id === originalTransaction.walletId) {
                     const wasTransfer = !!originalTransaction.walletDestinationId;
                     const oldCategory = categories.find(c => c.id === originalTransaction.categoryId);
 
                     if (wasTransfer) {
-                        newBalance += originalTransaction.amount; // Refund the transfer
-                    } else if (oldCategory?.transactionType === 1) { // Was Income
-                        newBalance -= originalTransaction.amount; // Remove the income
-                    } else { // Was Expense
-                        newBalance += originalTransaction.amount; // Refund the expense
+                        newBalance += originalTransaction.amount;
+                    } else if (oldCategory?.transactionType === 1) { // Income
+                        newBalance -= originalTransaction.amount;
+                    } else { // Expense
+                        newBalance += originalTransaction.amount;
                     }
                 }
 
-                // If this wallet was the DESTINATION of the old transaction
+                // Revert Destination
                 if (originalTransaction.walletDestinationId && currentWallet.id === originalTransaction.walletDestinationId) {
-                    newBalance -= originalTransaction.amount; // Remove the money received
+                    newBalance -= originalTransaction.amount;
                 }
 
-                // --- PHASE B: APPLY THE NEW TRANSACTION (Write the future) ---
-
-                // If this wallet is the ORIGIN of the new transaction
+                // --- PHASE B: APPLY NEW ---
                 if (currentWallet.id === transactionToUpdate.walletId) {
                     const isTransfer = !!transactionToUpdate.walletDestinationId;
                     const newCategory = categories.find(c => c.id === transactionToUpdate.categoryId);
 
                     if (isTransfer) {
-                        newBalance -= transactionToUpdate.amount; // Deduct transfer
-                    } else if (newCategory?.transactionType === 1) { // Is Income
-                        newBalance += transactionToUpdate.amount; // Add income
-                    } else { // Is Expense
-                        newBalance -= transactionToUpdate.amount; // Deduct expense
+                        newBalance -= transactionToUpdate.amount;
+                    } else if (newCategory?.transactionType === 1) { // Income
+                        newBalance += transactionToUpdate.amount;
+                    } else { // Expense
+                        newBalance -= transactionToUpdate.amount;
                     }
                 }
 
-                // If this wallet is the DESTINATION of the new transaction
+                // Apply Destination
                 if (transactionToUpdate.walletDestinationId && currentWallet.id === transactionToUpdate.walletDestinationId) {
-                    newBalance += transactionToUpdate.amount; // Add money received
+                    newBalance += transactionToUpdate.amount;
                 }
 
                 return { ...currentWallet, balance: newBalance };
             };
 
-            // Apply logic to the list of Wallets
-            setWallets(prevWallets => prevWallets.map(w => updateBalanceLogic(w)));
+            // Apply Math
+            setWallets(prev => prev.map(w => updateBalanceLogic(w)));
+            setWallet(prev => updateBalanceLogic(prev));
 
-            // Apply logic to the currently selected Wallet (to update the big number on top)
-            setWallet(prevWallet => updateBalanceLogic(prevWallet));
-
-            // Update the Transaction List UI
-            setTransactions(prev => prev.map(t =>
+            // 4. UPDATE BOTH LISTS (The Fix) 🛠️
+            // We use a helper function to ensure logic is identical for both lists.
+            const updateList = (list: Transaction[]) => list.map(t =>
                 t.id === transactionToUpdate.id ? transactionToUpdate : t
-            ));
+            );
+
+            // Update Master List (So filters don't break)
+            setAllTransactions(prev => updateList(prev));
+
+            // Update UI List (So user sees change)
+            setTransactions(prev => updateList(prev));
 
             document.getElementById("closeTransactionUpdateModal")?.click();
             toast.success("Transaction updated successfully!");

@@ -1,4 +1,4 @@
-import { Category, Transaction, Wallet } from "@/app/dashboard/page";
+import { Category, Transaction, Wallet } from "@/types/dashboard.type";
 import { Dispatch, FormEvent, SetStateAction, useEffect, useState } from "react";
 
 type props = {

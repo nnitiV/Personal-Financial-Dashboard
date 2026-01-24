@@ -47,7 +47,7 @@ namespace FinanceApp.Infrastructure.Repositories
         }
         public async Task UpdateTransactionAsync(Transaction transaction)
         {
-            await _context.Transactions.ExecuteUpdateAsync(t => t
+            await _context.Transactions.Where(t => t.Id == transaction.Id).ExecuteUpdateAsync(t => t
                 .SetProperty(p => p.Amount, transaction.Amount)
                 .SetProperty(p => p.CategoryId, transaction.CategoryId)
                 .SetProperty(p => p.WalletId, transaction.WalletId)

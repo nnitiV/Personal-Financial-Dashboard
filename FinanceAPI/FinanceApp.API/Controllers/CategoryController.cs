@@ -32,14 +32,12 @@ namespace FinanceApp.API.Controllers
         public async Task<IActionResult> RegisterCategory([FromBody] CategoryRequestDto categoryRequestDto)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            User user = await _userManager.FindByIdAsync(userId);
 
             var category = new Category
             {
                 Name = categoryRequestDto.Name,
                 Description = categoryRequestDto.Description,
                 TransactionType = categoryRequestDto.TransactionType,
-                User = user,
                 UserId = userId
             };
 
@@ -52,9 +50,12 @@ namespace FinanceApp.API.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteCategory(int id)
         {
-
-            await _categoryRepository.DeleteCategoryByIdAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier));
-            return Ok();
+            bool wasDeleted = await _categoryRepository.DeleteCategoryByIdAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier));
+            if(!wasDeleted)
+            {
+                return NotFound($"Couldn't find category with id {id}");
+            }
+            return NoContent();
         }
        
     }

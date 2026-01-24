@@ -24,21 +24,19 @@ namespace FinanceApp.Infrastructure.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task DeleteCategoryByIdAsync(int categoryId, string userid)
+        public async Task<Boolean> DeleteCategoryByIdAsync(int categoryId, string userid)
         {
             // 1. Get the category (Verify ownership)
             var category = await _context.Categories
                 .FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userid);
 
-            if (category == null) return;
+            if (category == null) return false;
 
-            // 2. Just Delete the Category
-            // Since we configured "OnDelete(DeleteBehavior.SetNull)", the Database
-            // will automatically go through all linked transactions and set CategoryId = NULL.
-            // We do NOT touch the wallet balance because the expense still "happened".
+            // 2. Delete the Category
             _context.Categories.Remove(category);
 
-            await _context.SaveChangesAsync();
+            var rowsAffected = await _context.SaveChangesAsync();
+            return rowsAffected > 0;
         }
         public async Task<List<Category>> GetAllCategoriesAsync(string userId)
         {

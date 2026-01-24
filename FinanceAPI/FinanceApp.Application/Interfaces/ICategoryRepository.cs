@@ -12,6 +12,6 @@ namespace FinanceApp.Application.Interfaces
         Task<Category> GetCategoryByIdAsync(int categoryId, string userId);
         Task AddCategoryAsync(Category category);
         Task UpdateCategoryAsync(Category category);
-        Task DeleteCategoryByIdAsync(int categoryId, string userid);
+        Task<Boolean> DeleteCategoryByIdAsync(int categoryId, string userid);
     }
 }

@@ -169,5 +169,4 @@ export const deleteCategoryById = async (categoryId: number) => {
     if (!res.ok) {
         throw new Error(await res.text() || "Could not delete category.")
     }
-
 }

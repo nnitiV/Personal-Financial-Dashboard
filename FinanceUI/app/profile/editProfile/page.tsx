@@ -68,7 +68,6 @@ export default function Profile() {
         setError("");
         setIsLoading(true);
 
-
         const formdata = new FormData();
         formdata.append("email", user.email);
         formdata.append("userName", user.name);

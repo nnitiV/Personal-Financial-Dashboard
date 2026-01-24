@@ -1,37 +1,36 @@
-import { addCategory, addTransaction, addWallet, deleteCategoryById, deleteTransactionById, deleteWalletById, getAllCategories, getAllTransactions, getAllWalletsFromUser, updateTransaction } from "../services/dashboardService";
-import { Category, CategoryCreation, SortConfig, Transaction, TransactionCreation, Wallet, WalletCreation } from "@/types/dashboard.type";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Category, SortConfig, Transaction, TransactionCreation, Wallet } from "@/types/dashboard.type";
+import { Dispatch, FormEvent, SetStateAction, useMemo, useState } from "react";
+import { addTransaction, deleteTransactionById, getAllTransactions, updateTransaction } from "../../services/dashboardService";
 import { toast } from "react-toastify";
-import { sortTransactions } from "../utils/sortHelpers";
-import { calculateChartData } from "../utils/chartHelpers";
+import { sortTransactions } from "../../utils/sortHelpers";
 
-export function useDashboard() {
-    const [isCreating, setIsCreating] = useState<boolean>(false);
-    const [deletingTransaction, setDeletingTransaction] = useState<boolean>(false);
-    const [isDeleting, setIsDeleting] = useState<boolean>(false);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
-    const [error, setError] = useState<string>("");
-    async function placeholderFunction(number: number) { }
-    const [idToDelete, setIdToDelete] = useState<number>(0);
-    const [functionToDelete, setFunctionToDelete] = useState<(id: number) => Promise<void>>(placeholderFunction);
-    const [wallets, setWallets] = useState<Wallet[]>([]);
-    const [walletCreation, setWalletCreation] = useState<WalletCreation>({
-        name: "",
-        balance: 0
-    })
-    const [wallet, setWallet] = useState<Wallet>({
-        id: 0,
-        name: "",
-        userId: "",
-        balance: 0
+type useTransactionsProps = {
+    wallet: Wallet;
+    setWallet: Dispatch<SetStateAction<Wallet>>;
+    wallets: Wallet[];
+    setWallets: Dispatch<SetStateAction<Wallet[]>>;
+    transactions: Transaction[];
+    setTransactions: Dispatch<SetStateAction<Transaction[]>>;
+    categories: Category[];
+    setError: Dispatch<SetStateAction<string>>;
+    setIsCreating: Dispatch<SetStateAction<boolean>>;
+    setIsDeleting: Dispatch<SetStateAction<boolean>>;
+}
+
+export default function useTransactions({
+    wallet, setWallet,
+    wallets, setWallets,
+    categories,
+    transactions, setTransactions,
+    setIsCreating,
+    setIsDeleting,
+    setError,
+}: useTransactionsProps) {
+    const [sortConfig, setSortConfig] = useState<SortConfig>({
+        key: 'date',
+        direction: 'desc'
     });
-    const [categories, setCategories] = useState<Category[]>([]);
-    const [categoryCreation, setCategoryCreation] = useState<CategoryCreation>({
-        name: "",
-        description: "",
-        transactionType: 0
-    })
-    const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [deletingTransaction, setDeletingTransaction] = useState<boolean>(false);
     const [updatingTransaction, setUpdatingTransaction] = useState<boolean>(false);
     const [transactionCreation, setTransactionCreation] = useState<TransactionCreation>({
         categoryId: 0,
@@ -48,220 +47,7 @@ export function useDashboard() {
         date: new Date(),
         userId: ""
     });
-    const [sortConfig, setSortConfig] = useState<SortConfig>({
-        key: 'date',
-        direction: 'desc'
-    });
-    const [time, setTime] = useState<number | null>(null);
-
-    // Helper to trigger the sort
-    const requestSort = (key: keyof Transaction | null) => {
-        let direction: 'asc' | 'desc' = 'asc';
-        if (sortConfig.key === key && sortConfig.direction === 'asc') {
-            direction = 'desc';
-        }
-        setSortConfig({ key, direction });
-    };
-
-    // All the fetch logic and similars
-    useEffect(() => {
-        const getAllWallets = async () => {
-            setIsLoading(true);
-            const userWallets: Wallet[] = await getAllWalletsFromUser();
-            setWallet(userWallets[0]);
-            setWallets(userWallets);
-            const userTransactions: Transaction[] = await getAllTransactions();
-            console.log(userTransactions);
-            const filteredTransactions = userTransactions.filter(transaction => transaction.walletId != userWallets[0].id || transaction.walletDestinationId == userWallets[0].id)
-            setTransactions(filteredTransactions);
-            requestSort(null);
-            const userCategories: Category[] = await getAllCategories();
-            setCategories(userCategories);
-            setIsLoading(false);
-        }
-        getAllWallets();
-    }, [])
-
-    useEffect(() => {
-        if (wallets.length > 0 && wallet.id === 0) {
-            setWallet(wallets[0]);
-        }
-    }, [wallets, wallet]);
-
-    useEffect(() => {
-        const filterAllTransactions = async () => {
-            const dateToFilterBy = new Date();
-            let allTransactions: Transaction[] = await getAllTransactions();
-            allTransactions = allTransactions.filter(transaction => transaction.walletId === wallet?.id);
-            if (time) {
-                dateToFilterBy.setMonth(dateToFilterBy.getMonth() - time);
-                setTransactions(allTransactions.filter(transaction => new Date(transaction.date) > dateToFilterBy));
-            } else {
-                setTransactions(allTransactions);
-            }
-        }
-        filterAllTransactions();
-    }, [time])
-
-    // Memos
-    const sortedTransactions = useMemo(() => {
-        return sortTransactions(transactions, sortConfig, categories, wallets);
-    }, [transactions, sortConfig, categories, wallets]);
-
-    const categoriesWithTotals: Category[] = useMemo(() => {
-
-        // 1. Calculate totals using a readable Reduce function
-        const totalsMap = transactions.reduce((runningTotals, transaction) => {
-            const categoryId = transaction.categoryId ? transaction.categoryId : 0;
-            const category = categories.find(c => c.id === categoryId);
-
-            // Initialize the total for this category if it doesn't exist yet
-            if (!runningTotals[categoryId]) {
-                runningTotals[categoryId] = 0;
-            }
-
-            // --- TRANSFER LOGIC ---
-            const isTransfer = !!transaction.walletDestinationId && transaction.walletDestinationId !== 0;
-            const isReceiver = isTransfer && transaction.walletDestinationId === wallet?.id;
-
-            // Determine if money is entering or leaving the wallet
-            // Inflow: I am the Receiver OR it is a standard Income (Type 1)
-            // Outflow: I am the Sender OR it is a standard Expense (Type 2)
-            const isInflow = isReceiver || (!isTransfer && category?.transactionType === 1);
-            const isOutflow = !isReceiver || (!isTransfer && category?.transactionType === 2);
-
-            if (category) {
-                if (category.transactionType === 1) {
-                    // INCOME CATEGORY:
-                    // Add Inflows, Subtract Outflows
-                    if (isInflow) runningTotals[categoryId] += transaction.amount;
-                    else runningTotals[categoryId] -= transaction.amount;
-                } else {
-                    // EXPENSE CATEGORY:
-                    // Add Outflows (Cost increases), Subtract Inflows (Refunds)
-                    if (isOutflow) runningTotals[categoryId] += transaction.amount;
-                    else runningTotals[categoryId] -= transaction.amount;
-                }
-            } else {
-                // Fallback if category is missing (just add it)
-                runningTotals[categoryId] += transaction.amount;
-            }
-
-            return runningTotals;
-        }, {} as Record<number, number>);
-
-        // 2. Map the totals back to the category objects
-        return categories.map(category => ({
-            ...category,
-            total: totalsMap[category.id] || 0
-        }));
-
-    }, [categories, transactions, wallet?.id]);
-
-    const chartData = useMemo(() => {
-        return calculateChartData(transactions, categories, wallet.id);
-    }, [transactions, categories, wallet?.id]);
-
-    // Wallet - Functions
-    const handleWalletCreation = async (e: FormEvent) => {
-        setIsCreating(true);
-        e.preventDefault();
-        setError("");
-        try {
-            if (!walletCreation.name || walletCreation.name.length <= 2) {
-                setError("Please, set a valid wallet name bigger than 2 character.");
-                return;
-            }
-            const result = await addWallet(walletCreation);
-            if (result) {
-                const userWallets = await getAllWalletsFromUser();
-                setWallets(userWallets);
-                if (userWallets.length == 1) setWallet(userWallets[0]);
-                toast.success("Wallet created successfully!");
-            }
-            setWalletCreation({
-                name: "",
-                balance: 0
-            })
-            document.getElementById("createWalletModal")?.click();
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setIsCreating(false);
-        }
-    }
-
-    const handleWalletDeletion = async (id: number) => {
-        try {
-            const walletIndex = wallets.findIndex(wallet => wallet?.id == id);
-            console.log("Wallet index to delete:", walletIndex);
-            if (walletIndex > 0) setWallet(wallets[walletIndex - 1]);
-            else setWallet(wallets[walletIndex + 1]);
-            setWallets(wallets.filter(wallet => wallet?.id != id));
-            await deleteWalletById(id);
-            document.getElementById("closeConfirmationModal")?.click();
-        } catch (error) {
-            console.error(error);
-        }
-        toast.success("Wallet deleted successfully!");
-    }
-
-    // Category - Functions
-
-    const handleCategoryCreation = async (e: FormEvent) => {
-        setIsCreating(true);
-        e.preventDefault();
-        setError("");
-
-        if (!categoryCreation.name || categoryCreation.name.length <= 2) {
-            setError("Please, set a valid wallet name bigger than 2 character.");
-            setIsCreating(false);
-            return;
-        }
-        if (categoryCreation.transactionType == 0) {
-            setError("Please, select a category type.");
-            setIsCreating(false);
-            return;
-        }
-
-        try {
-            const result = await addCategory(categoryCreation);
-            if (result) {
-                const userCategories = await getAllCategories();
-                setCategories(userCategories);
-            }
-            setCategoryCreation({
-                name: "",
-                description: "",
-                transactionType: 0
-            })
-            document.getElementById("createCategoryModal")?.click();
-            toast.success("Category created successfully!");
-        } catch (e) {
-            setError((e as Error).message);
-        }
-        setIsCreating(false);
-    }
-
-    const handleCategoryDeletionById = async (categoryId: number) => {
-        try {
-            setCategories(categories.filter(category => category.id != categoryId));
-            await deleteCategoryById(categoryId);
-            const updatedTransactions: Transaction[] = transactions.map(t => {
-                if (t.categoryId === categoryId) {
-                    return { ...t, categoryId: null } as Transaction;
-                }
-                return t;
-            });
-            setTransactions(updatedTransactions);
-            document.getElementById("closeConfirmationModal")?.click();
-        } catch (error) {
-            console.error(error);
-        }
-    }
-
     // Transaction - Functions
-
     const handleTransactionCreation = async (e: FormEvent) => {
         setIsCreating(true);
         e.preventDefault();
@@ -487,61 +273,30 @@ export function useDashboard() {
         document.getElementById("closeConfirmationModal")?.click();
         setIsDeleting(false);
     }
+    // Memos
+    const sortedTransactions = useMemo(() => {
+        return sortTransactions(transactions, sortConfig, categories, wallets);
+    }, [transactions, sortConfig, categories, wallets]);
 
-    // Generic deletion
-    const handleDeleteWithId = async () => {
-        setIsDeleting(true);
-        try {
-            await functionToDelete(idToDelete);
-        } catch (error) {
-            console.error(error);
+    // Helpers
+    const requestSort = (key: keyof Transaction | null) => {
+        let direction: 'asc' | 'desc' = 'asc';
+        if (sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
         }
-        setIsDeleting(false);
-        toast.success("Deleted successfully!");
-    }
-
-    const confirmDeletion = (id: number, deletionFunction: (id: number) => Promise<void>) => {
-        setIdToDelete(id);
-        setFunctionToDelete(() => deletionFunction);
-    }
-
+        setSortConfig({ key, direction });
+    };
     return {
-        wallet,
-        setWallet,
-        wallets,
-        walletCreation,
-        setWalletCreation,
-        categories,
-        categoryCreation,
-        setCategoryCreation,
-        categoriesWithTotals,
-        transactions,
-        setTransactions,
-        transactionCreation,
-        setTransactionCreation,
-        transactionToUpdate,
-        setTransactionToUpdate,
-        sortedTransactions,
-        error,
-        isLoading,
-        isCreating,
-        isDeleting,
+        transactionCreation, setTransactionCreation,
+        transactionToUpdate, setTransactionToUpdate,
         updatingTransaction,
         deletingTransaction,
-        sortConfig,
-        requestSort,
-        time,
-        setTime,
-        chartData,
-        handleWalletCreation,
-        handleWalletDeletion,
-        handleCategoryCreation,
-        handleCategoryDeletionById,
         handleTransactionCreation,
         handleTransactionUpdate,
         handleDeleteTransactionRow,
         handleDeleteAllTransactions,
-        handleDeleteWithId,
-        confirmDeletion
-    }
+        sortedTransactions,
+        sortConfig,
+        requestSort
+    };
 }

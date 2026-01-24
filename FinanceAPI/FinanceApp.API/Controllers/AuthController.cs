@@ -21,22 +21,17 @@ namespace FinanceApp.API.Controllers
             _userManager = userManager;
             _tokenService = tokenService;
         }
-        private async Task<IActionResult> GetUserByEmail([FromQuery] string email)
+        private async Task<User?> GetUserByEmail([FromQuery] string email)
         {
-            User? user = await _userManager.Users.FirstOrDefaultAsync(u => u.Email == email);
-            if (user == null)
-            {
-                return NotFound("User not found.");
-            }
-            AuthResponseDto userDto = new AuthResponseDto(user);
-            return Ok(user);
+            return await _userManager.Users.FirstOrDefaultAsync(u => u.Email == email);
+            
         }
         [HttpPost]
         [Route("register")]
         public async Task<IActionResult> RegisterUser([FromBody] RegisterRequestDto request)
         {
             var userFound = await GetUserByEmail(request.Email);
-            if (userFound is OkObjectResult)
+            if (userFound != null)
             {
                 return BadRequest("Email is already in use.");
             }
@@ -79,7 +74,7 @@ namespace FinanceApp.API.Controllers
             {
                 HttpOnly = true,
                 Expires = expiration,
-                Secure = false,
+                Secure = Request.IsHttps,
                 SameSite = SameSiteMode.Strict
             };
 
@@ -109,8 +104,7 @@ namespace FinanceApp.API.Controllers
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null) return NotFound("User not found.");
 
-            // 2. GENIUS LOGIC: Calculate the Expiration based on the CURRENT Token
-            // We don't want to extend the session or shorten it. We match it exactly.
+            // 2. Calculate the Expiration based on the CURRENT Token
 
             DateTime tokenExpiration = DateTime.UtcNow.AddHours(1); // Default fallback
 
@@ -133,7 +127,7 @@ namespace FinanceApp.API.Controllers
             return Ok(new
             {
                 user = userDto,
-                token = newToken // <--- The Frontend receives this and updates the cookie
+                token = newToken
             });
         }
 
@@ -152,9 +146,21 @@ namespace FinanceApp.API.Controllers
             if (!string.IsNullOrEmpty(request.Email)) user.Email = request.Email;
             if (!string.IsNullOrEmpty(request.PhoneNumber)) user.PhoneNumber = request.PhoneNumber;
 
-            // ✅ HANDLE IMAGE (Save to Disk, Store URL)
+            // HANDLE IMAGE (Save to Disk, Store URL)
             if (request.ProfilePicture != null)
             {
+                if (request.ProfilePicture.Length > 5 * 1024 * 1024)
+                { 
+                    return BadRequest("File size exceeds 5MB limit.");
+                }
+
+                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif" };
+                var extension = Path.GetExtension(request.ProfilePicture.FileName).ToLowerInvariant();
+
+                if (!allowedExtensions.Contains(extension)) { 
+                    return BadRequest("Invalid file type. Only JPG, PNG, and GIF are allowed.");
+                }
+
                 // 1. Create a unique filename
                 var fileName = Guid.NewGuid().ToString() + Path.GetExtension(request.ProfilePicture.FileName);
 
@@ -178,7 +184,7 @@ namespace FinanceApp.API.Controllers
 
             if (!result.Succeeded)
             {
-                // 🚨 THE FIX: Join all error messages into one string
+                // Join all error messages into one string
                 var errorMessages = string.Join(", ", result.Errors.Select(e => e.Description));
 
                 // Return the specific reason (e.g., "Username 'My Name' is invalid")

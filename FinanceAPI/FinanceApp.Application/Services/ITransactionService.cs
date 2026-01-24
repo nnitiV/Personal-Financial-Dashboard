@@ -1,4 +1,5 @@
-﻿using FinanceApp.Domain.Entities;
+﻿using FinanceApp.Application.Dto;
+using FinanceApp.Domain.Entities;
 
 namespace FinanceApp.Application.Services
 {
@@ -6,8 +7,8 @@ namespace FinanceApp.Application.Services
     {
         Task<Transaction> MakeTransactionAsync(Transaction transaction, string loggedUserId);
         Task<List<Transaction>> GetTransactionsAsync(string loggedUserId);
-        Task<bool> DeleteTransactionById(string loggedUserId, int transactionId);
+        Task<(bool success, string message)> DeleteTransactionById(string loggedUserId, Transaction transaction);
         Task<Transaction> GetTransactionById(int id, string userId);
-        Task UpdateTransactionAsync(Transaction transaction, string loggedUserId);
+        Task<(Boolean success, string message)> UpdateTransactionAsync(TransactionUpdateRequestDto transaction, string loggedUserId);
     }
 }

@@ -40,86 +40,27 @@ namespace FinanceApp.API.Controllers
         [HttpPut]
         public async Task<IActionResult> UpdateTransactionAsync([FromBody] TransactionUpdateRequestDto transactionToUpdateDto)
         {
+            if(transactionToUpdateDto == null)
+            {
+                return BadRequest("Please, provide a valid transaction.");
+            }
             if (transactionToUpdateDto.CategoryId == null || transactionToUpdateDto.WalletId == null)
             {
                 return BadRequest("Category ID & Wallet ID are required.");
             }
-
-            User user = await _userManager.FindByIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier));
-            if (user == null)
+            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null)
             {
                 return Unauthorized("User not found.");
             }
 
-            Category category = await _categoryRepository.GetCategoryByIdAsync(transactionToUpdateDto.CategoryId.Value, user.Id);
-            Wallet wallet = await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletId.Value, user.Id);
-            
-            // Revert old transaction
-            Transaction oldTransaction = await _transactionService.GetTransactionById(transactionToUpdateDto.Id, user.Id);
-            Category oldCategory = transactionToUpdateDto.CategoryId == oldTransaction.CategoryId ? category : await _categoryRepository.GetCategoryByIdAsync(oldTransaction.CategoryId.Value, user.Id);
-            Wallet oldWallet = transactionToUpdateDto.WalletId == oldTransaction.WalletId ? wallet : await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletId.Value, user.Id);
-            Wallet oldWalletDestination = oldTransaction.WalletDestinationId == null ? null : await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletDestinationId.Value, user.Id);
-
-            if (oldWalletDestination != null)
+            var (success, message) = await _transactionService.UpdateTransactionAsync(transactionToUpdateDto, userId);
+            if (!success)
             {
-                oldWalletDestination.Balance -= oldTransaction.Amount;
-                oldWallet.Balance += oldTransaction.Amount;
-            } 
-            else if (oldCategory.TransactionType == TransactionType.Expense) 
-            {
-                oldWallet.Balance += oldTransaction.Amount;
-            } 
-            else
-            {
-                oldWallet.Balance -= oldTransaction.Amount;
+                return BadRequest(message);
             }
 
-            Wallet walletDestination = transactionToUpdateDto.WalletDestinationId == null ? null : await _walletRepository.GetWalletByIdAsync(transactionToUpdateDto.WalletDestinationId.Value, user.Id);
-
-            if (walletDestination != null)
-            {
-                wallet.Balance -= transactionToUpdateDto.Amount;
-                walletDestination.Balance += transactionToUpdateDto.Amount;
-            }
-            else if (category.TransactionType == TransactionType.Expense)
-            {
-                wallet.Balance -= transactionToUpdateDto.Amount;
-            }
-            else
-            {
-                wallet.Balance += transactionToUpdateDto.Amount;
-            }
-
-            await _walletRepository.UpdateWalletAsync(wallet);
-            if(walletDestination != null)
-            {
-                await _walletRepository.UpdateWalletAsync(walletDestination);
-            }
-            if (oldWallet != null)
-            {
-                await _walletRepository.UpdateWalletAsync(oldWallet);
-            }
-            if (oldWalletDestination != null)
-            {
-                await _walletRepository.UpdateWalletAsync(oldWalletDestination);
-            }
-
-            Transaction transaction = new Transaction
-            {
-                CategoryId = transactionToUpdateDto.CategoryId,
-                Category = category,
-                Amount = transactionToUpdateDto.Amount,
-                UserId = transactionToUpdateDto.UserId,
-                User = user,
-                Date = transactionToUpdateDto.Date,
-                WalletId = transactionToUpdateDto.WalletId,
-                Wallet = wallet,
-                WalletDestinationId = transactionToUpdateDto.WalletDestinationId
-            };
-
-            await _transactionService.UpdateTransactionAsync(transaction, user.Id);
-
-            return Ok(transaction);
+            return Ok(message);
         }
         [Authorize]
         [HttpPost]
@@ -186,69 +127,15 @@ namespace FinanceApp.API.Controllers
             {
                 return Unauthorized("User not found.");
             }
-
-            Transaction transactionToDelete = await _transactionService.GetTransactionById(id, user.Id);
-            if (transactionToDelete == null)
+            Transaction transaction = await _transactionService.GetTransactionById(id, user.Id);
+            
+            var (success, message) = await _transactionService.DeleteTransactionById(user.Id, transaction);
+            if (!success)
             {
-                return NotFound("Transaction with id " + id + " not found.");
-
+                return BadRequest(message);
             }
 
-            Category category = await _categoryRepository.GetCategoryByIdAsync(transactionToDelete.CategoryId.Value, user.Id);
-            if (category == null)
-            {
-                return BadRequest("Category associated with transaction id " + id + " not found.");
-            }
-
-            if (transactionToDelete.WalletId == null)
-            {
-                return BadRequest("Transaction with id " + id + " has no associated wallet.");
-            }
-
-            Wallet wallet = await _walletRepository.GetWalletByIdAsync(transactionToDelete.WalletId.Value, user.Id);
-            if (wallet == null)
-            {
-                return BadRequest("Wallet associated with transaction id " + id + " not found.");
-            }
-
-            Wallet walletDestination = null;
-            if (transactionToDelete.WalletDestinationId.HasValue && transactionToDelete.WalletDestinationId != 0)
-            {
-                walletDestination = await _walletRepository.GetWalletByIdAsync(transactionToDelete.WalletDestinationId.Value, user.Id);
-            }
-            if (wallet != null)
-            {
-                if (walletDestination != null)
-                {
-                    wallet.Balance += transactionToDelete.Amount;
-                    walletDestination.Balance -= transactionToDelete.Amount;
-                }
-                else
-                {
-                    if (category.TransactionType == TransactionType.Expense)
-                    {
-                        wallet.Balance += transactionToDelete.Amount;
-                    }
-                    else if (category.TransactionType == TransactionType.Income)
-                    {
-                        wallet.Balance -= transactionToDelete.Amount;
-                    }
-                }
-            }
-
-            await _walletRepository.UpdateWalletAsync(wallet);
-            if (walletDestination != null)
-            {
-                await _walletRepository.UpdateWalletAsync(walletDestination);
-            }
-
-            bool wasDeleted = await _transactionService.DeleteTransactionById(user.Id, id);
-            if (!wasDeleted)
-            {
-                return BadRequest("Failed to delete transaction with id " + id);
-            }
-
-            return Ok(id);
+            return Ok(message);
         }
         [Authorize]
         [HttpPost("test-token")]
@@ -265,3 +152,4 @@ namespace FinanceApp.API.Controllers
         }
     }
 }
+

@@ -139,8 +139,6 @@ export const updateTransaction = async (transaction: Transaction) => {
         console.log("Error updating transaction.");
         throw new Error(await res.text() || "Error updating transaction.");
     }
-
-    return await res.json();
 }
 
 export const deleteWalletById = async (walletId: number) => {

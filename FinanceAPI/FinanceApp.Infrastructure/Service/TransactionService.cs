@@ -19,17 +19,14 @@ namespace FinanceApp.Infrastructure.Service
             _walletRepository = walletRepository;
             _categoryRepository = categoryRepository;
         }
-
         public Task<List<Transaction>> GetTransactionsAsync(string loggedUserId)
         {
             return _transactionRepository.GetAllTransactionsAsync(loggedUserId);
         }
-
         public Task<Transaction> GetTransactionById(int id, string userId)
         {
             return _transactionRepository.GetTransactionByIdAsync(id, userId);
         }
-
         public async Task<Transaction> MakeTransactionAsync(Transaction transaction, string loggedUserId)
         {
             if (transaction.UserId != loggedUserId)
@@ -146,7 +143,6 @@ namespace FinanceApp.Infrastructure.Service
             await _transactionRepository.DeleteTransactionByIdAsync(transaction.Id, loggedUserId);
             return (true, "Transaction deleted with success.");
         }
-
         public async Task<(Boolean success, string message)> UpdateTransactionAsync(TransactionUpdateRequestDto transaction, string loggedUserId)
         {
             if (transaction == null)
@@ -171,6 +167,11 @@ namespace FinanceApp.Infrastructure.Service
 
             // Revert old transaction
             Transaction oldTransaction = await GetTransactionById(transaction.Id, loggedUserId);
+            if (oldTransaction.WalletId == transaction.WalletId && oldTransaction.WalletDestinationId == transaction.WalletDestinationId && oldTransaction.Amount == transaction.Amount &&
+                oldTransaction.CategoryId == transaction.CategoryId)
+            {
+                return (false, "No changes in the transaction.");
+            }
             Category oldCategory = transaction.CategoryId == oldTransaction.CategoryId ? category : await _categoryRepository.GetCategoryByIdAsync(oldTransaction.CategoryId.Value, loggedUserId);
             Wallet oldWallet = transaction.WalletId == oldTransaction.WalletId ? wallet : await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletId.Value, loggedUserId);
             Wallet oldWalletDestination = oldTransaction.WalletDestinationId == null ? null : await _walletRepository.GetWalletByIdAsync(oldTransaction.WalletDestinationId.Value, loggedUserId);

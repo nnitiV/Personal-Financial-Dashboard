@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 export default function Register() {
     const route = useRouter();
-
+    const [registering, setRegistering] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
     const [email, setEmail] = useState("");
     const [username, setUsername] = useState("");
@@ -15,6 +15,7 @@ export default function Register() {
 
     const handleSubmmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setRegistering(true);
         console.log("Register form submitted with:", { email, username, password, confirmPassword });
         setError("");
         try {
@@ -22,6 +23,8 @@ export default function Register() {
             route.push("/dashboard");
         } catch (error) {
             setError((error as Error).message);
+        } finally {
+            setRegistering(false);
         }
     }
 
@@ -55,7 +58,14 @@ export default function Register() {
                     />
                 </div>
             </div>
-            <button type="submit" className="btn btn-primary m-auto mb-3" style={{ "maxWidth": "25vw", "minWidth": "200px" }} >Register</button>
+            {registering ?
+                <button className="btn btn-primary m-auto mb-3" style={{ "maxWidth": "25vw", "minWidth": "200px" }} type="button" disabled>
+                    <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span className="visually-hidden" role="status">Loading...</span>
+                </button>
+                :
+                <button type="submit" className="btn btn-primary m-auto mb-3" style={{ "maxWidth": "25vw", "minWidth": "200px" }} >Register</button>
+            }
             <hr className="m-auto my-3" style={{ "maxWidth": "50vw" }} />
             <p className="text-center text-secondary">Already have an account?</p>
             <Link href="/login" className="btn btn-secondary m-auto" style={{ "maxWidth": "25vw", "minWidth": "200px" }} >Log in</Link>

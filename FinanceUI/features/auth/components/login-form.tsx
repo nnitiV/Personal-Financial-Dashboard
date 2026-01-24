@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 export default function Login() {
     const route = useRouter();
+    const [logging, setLogging] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
     const [email, setEmail] = useState("");
     const [rememberMe, setRememberme] = useState(false);
@@ -13,12 +14,15 @@ export default function Login() {
 
     const handleSubmmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setLogging(true);
         try {
             await handleLogin(email, password, rememberMe);
             route.push("/dashboard");
         } catch (error) {
             setError((error as Error).message);
             console.error(error);
+        } finally {
+            setLogging(false);
         }
     }
     return (
@@ -37,7 +41,14 @@ export default function Login() {
                 <input type="checkbox" className="form-check-input" id="exampleCheck1" checked={rememberMe} onChange={(e) => setRememberme(e.target.checked)} />
                 <label className="form-check-label text-start" htmlFor="exampleCheck1">Remember me</label>
             </div>
-            <button type="submit" style={{ "maxWidth": "10vw", "minWidth": "225px" }} className="btn btn-primary m-auto pt-2 pb-2">Log in</button>
+            {logging ?
+                <button className="btn btn-primary m-auto pt-2 pb-2" style={{ "maxWidth": "10vw", "minWidth": "225px" }} type="button" disabled>
+                    <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    <span className="visually-hidden" role="status">Loading...</span>
+                </button>
+                :
+                <button type="submit" className="btn btn-primary m-auto pt-2 pb-2" style={{ "maxWidth": "10vw", "minWidth": "225px" }} >Log in</button>
+            }
             <hr className="m-auto my-3" style={{ "maxWidth": "35vw", "minWidth": "225px" }} />
             <p className="text-secondary">Don't have an account yet?</p>
             <Link href="/register" style={{ "maxWidth": "10vw", "minWidth": "225px" }} className="btn btn-secondary m-auto pt-2 pb-2">Register</Link>

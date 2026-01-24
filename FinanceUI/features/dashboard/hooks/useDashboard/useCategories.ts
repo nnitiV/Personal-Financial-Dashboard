@@ -41,6 +41,12 @@ export default function useCategories({
             setIsCreating(false);
             return;
         }
+        const oldCategory = categories.find(c => c.name.toLowerCase() == categoryCreation.name.toLowerCase());
+        if (oldCategory != null) {
+            setError("You can't create a category with a name that already exists.");
+            setIsCreating(false);
+            return;
+        }
 
         try {
             const result = await addCategory(categoryCreation);

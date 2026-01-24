@@ -1,4 +1,5 @@
 ﻿using FinanceApp.Application.Dto;
+using FinanceApp.Application.Interfaces;
 using FinanceApp.Application.Services;
 using FinanceApp.Domain.Dto;
 using FinanceApp.Domain.Entities;
@@ -16,10 +17,12 @@ namespace FinanceApp.API.Controllers
     {
         private readonly UserManager<User> _userManager;
         private readonly ITokenService _tokenService;
-        public AuthController(UserManager<User> userManager, ITokenService tokenService)
+        private readonly IImageService _imageService;
+        public AuthController(UserManager<User> userManager, ITokenService tokenService, IImageService imageService)
         {
             _userManager = userManager;
             _tokenService = tokenService;
+            _imageService = imageService;
         }
         private async Task<User?> GetUserByEmail([FromQuery] string email)
         {
@@ -149,43 +152,19 @@ namespace FinanceApp.API.Controllers
             // HANDLE IMAGE (Save to Disk, Store URL)
             if (request.ProfilePicture != null)
             {
-                if (request.ProfilePicture.Length > 5 * 1024 * 1024)
-                { 
-                    return BadRequest("File size exceeds 5MB limit.");
-                }
-
-                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif" };
-                var extension = Path.GetExtension(request.ProfilePicture.FileName).ToLowerInvariant();
-
-                if (!allowedExtensions.Contains(extension)) { 
-                    return BadRequest("Invalid file type. Only JPG, PNG, and GIF are allowed.");
-                }
-
-                // 1. Create a unique filename
-                var fileName = Guid.NewGuid().ToString() + Path.GetExtension(request.ProfilePicture.FileName);
-
-                // 2. Define where to save it (wwwroot/uploads)
-                var folderPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
-                if (!Directory.Exists(folderPath)) Directory.CreateDirectory(folderPath);
-                var filePath = Path.Combine(folderPath, fileName);
-
-                // 3. Save the actual file to the hard drive
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await request.ProfilePicture.CopyToAsync(stream);
-                }
-
-                // 4. Update the User's URL property with the web link
-                // This assumes your API is running at localhost:port
                 var baseUrl = $"{Request.Scheme}://{Request.Host}";
-                user.ProfilePictureUrl = $"{baseUrl}/uploads/{fileName}";
-            }
-            var result = await _userManager.UpdateAsync(user);
+                var (success, result) = await _imageService.UploadImageAsync(request.ProfilePicture, baseUrl);
+                if (!success) return BadRequest(result);
+                user.ProfilePictureUrl = result;
 
-            if (!result.Succeeded)
+            }
+
+            var result2 = await _userManager.UpdateAsync(user);
+
+            if (!result2.Succeeded)
             {
                 // Join all error messages into one string
-                var errorMessages = string.Join(", ", result.Errors.Select(e => e.Description));
+                var errorMessages = string.Join(", ", result2.Errors.Select(e => e.Description));
 
                 // Return the specific reason (e.g., "Username 'My Name' is invalid")
                 return BadRequest(errorMessages);

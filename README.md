@@ -49,9 +49,6 @@ The application uses a hybrid state strategy via custom React hooks (`useTransac
 * **Dual-State Sync:** Maintains a "Master List" (all records) and a "Filtered List" (current view) to ensure that local filtering operations do not result in data inconsistencies during CRUD operations.
 * **Hydration:** Local state management manually joins relational data (e.g., Category names, Wallet names) to raw transaction IDs to maintain UI consistency without redundant API calls.
 
-### Database Security
-The repository layer implements safe bulk operations using Entity Framework Core's `ExecuteUpdateAsync`. All update operations are strictly guarded by ID filters to prevent accidental bulk modifications to the ledger.
-
 ## Tech Stack
 
 ### Frontend
@@ -61,27 +58,18 @@ The repository layer implements safe bulk operations using Entity Framework Core
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-563D7C?style=for-the-badge&logo=bootstrap&logoColor=white)
 ![Chart.js](https://img.shields.io/badge/Chart.js-FF6384?style=for-the-badge&logo=chartdotjs&logoColor=white)
 
-* **Framework:** React 19 + Vite
-* **Styling:** Bootstrap 5 (SCSS)
-* **Visualization:** Chart.js
-* **Notifications:** React Toastify
-
 ### Backend
 ![.NET](https://img.shields.io/badge/.NET-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=c-sharp&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-005C84?style=for-the-badge&logo=mysql&logoColor=white)
-
-* **API:** .NET 9 Web API
-* **ORM:** Entity Framework Core
-* **Database:** MySQL
-* **Mapping:** AutoMapper
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
 ## Getting Started
 
 ### Prerequisites
-* Node.js (v18 or higher)
+* Node.js (v18+)
 * .NET SDK 9.0
-* MySQL Server (Community Edition, Workbench, or Docker container)
+* Docker Desktop (Recommended) OR MySQL Server
 
 ### Installation
 
@@ -90,22 +78,37 @@ The repository layer implements safe bulk operations using Entity Framework Core
     git clone https://github.com/nnitiV/Personal-Financial-Dashboard.git
     ```
 
-2.  **Backend Setup**
-    Navigate to the server directory, restore dependencies, and apply migrations.
+2.  **Backend Setup:**
+    Navigate to the backend directory.
     ```bash
-    cd server
+    cd Personal-Financial-Dashboard/FinanceAPI/
     dotnet restore
-    dotnet ef database update
-    dotnet run
+    ```
+    **Add Migration:**
+    ```bash
+    dotnet ef migrations add InitialCreate --project .\FinanceApp.Infrastructure\FinanceApp.Infrastructure.csproj --startup-project .\FinanceApp.API\FinanceApp.API.csproj
+    ```
+    **Apply Migrations:**
+    ```bash
+    dotnet ef database update --project .\FinanceApp.Infrastructure\FinanceApp.Infrastructure.csproj --startup-project .\FinanceApp.API\FinanceApp.API.csproj
+    ```
+    
+    **Run the API:**
+    ```bash
+    dotnet run --project .\FinanceApp.API\FinanceApp.API.csproj
     ```
 
-3.  **Frontend Setup**
-    Navigate to the client directory, install dependencies, and start the development server.
+4.  **Frontend Setup:**
+    Open a **new** terminal at the project root and navigate to the UI.
     ```bash
-    cd client
+    cd Personal-Financial-Dashboard/FinanceUI
     npm install
     npm run dev
     ```
+
+6.  **Access the Application**
+    Open your browser and navigate to:
+    [http://localhost:3000](http://localhost:3000)
 
 ## Contributing
 

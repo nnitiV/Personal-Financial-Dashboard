@@ -118,6 +118,8 @@ export const setLoggedUserToken = async () => {
 export const getMe = async () => {
     try {
         const token = await getLoggedUserToken();
+        console.log("User token", token)
+        console.log("Url:", `${BASE_ROUTE_URL}${route}/me`);
         const res = await fetch(`${BASE_ROUTE_URL}${route}/me`, {
             method: "GET",
             headers: {

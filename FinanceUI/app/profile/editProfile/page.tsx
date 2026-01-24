@@ -113,74 +113,95 @@ export default function Profile() {
 
 
     return (
-        <div className="w-50 container text-center shadow-sm rounded px-4 py-5 mt-5 border" style={{ "maxWidth": "40vw", "minWidth": "250px" }}>
-            <div className="position-relative">
-                <h1 className="mb-4">Edit Profile</h1>
-                <Link className="btn btn-secondary btn-block position-absolute" style={{ "top": "5px", "right": "10px" }} href="/profile/seeProfile">X</Link>
-            </div>
-            {isLoading ? (
-                <div className="spinner-border" role="status">
-                    <span className="visually-hidden">Loading...</span>
-                </div>
-            ) : (
-                <form onSubmit={handleSubmit}>
-                    {error && <div className="alert alert-danger">{error}</div>}
-                    <div className="d-flex flex-column align-items-center mb-4">
-                        <div
-                            className="position-relative"
-                            style={{ width: "150px", height: "150px", cursor: "pointer" }}
-                            onClick={() => fileInputRef.current?.click()}
-                        >
-                            <img
-                                src={preview}
-                                alt="Profile Preview"
-                                className="rounded-circle w-100 h-100 object-fit-cover border"
-                            />
+        <>
+            <style>
+                {`
+                    .profile-close-btn {
+                        top: 0px !important;
+                        right: -10px !important;
+                    }
 
-                            <div className="position-absolute bottom-0 end-0 bg-primary text-white p-2 rounded-circle">
-                                <i className="bi bi-camera-fill"></i>
+                    @media (min-width: 768px) {
+                    .profile-close-btn {
+                        top: 5px !important;
+                        right: 10px !important;
+                    }
+                `}
+            </style>
+            <div className="w-50 container text-center shadow-sm rounded px-4 py-5 mt-5 border" style={{ "maxWidth": "40vw", "minWidth": "250px" }}>
+                <div className="position-relative">
+                    <h1 className="mb-4">Edit Profile</h1>
+                    <Link
+                        className="btn btn-secondary btn-block position-absolute profile-close-btn"
+                        href="/profile/seeProfile"
+                    >
+                        X
+                    </Link>
+                </div>
+                {isLoading ? (
+                    <div className="spinner-border" role="status">
+                        <span className="visually-hidden">Loading...</span>
+                    </div>
+                ) : (
+                    <form onSubmit={handleSubmit}>
+                        {error && <div className="alert alert-danger">{error}</div>}
+                        <div className="d-flex flex-column align-items-center mb-4">
+                            <div
+                                className="position-relative"
+                                style={{ width: "150px", height: "150px", cursor: "pointer" }}
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                <img
+                                    src={preview}
+                                    alt="Profile Preview"
+                                    className="rounded-circle w-100 h-100 object-fit-cover border"
+                                />
+
+                                <div className="position-absolute bottom-0 end-0 bg-primary text-white p-2 rounded-circle">
+                                    <i className="bi bi-camera-fill"></i>
+                                </div>
+                            </div>
+                            <small className="text-muted mt-2">Click image to change</small>
+
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleImageSelect}
+                                className="d-none"
+                                accept="image/png, image/jpeg"
+                            />
+                        </div>
+                        <div className="row mb-3 mt-3 text-center">
+                            <div className="col-12 col-lg-6 g-3 container">
+                                <label htmlFor="email" className="form-label">Email address</label>
+                                <input type="email" className="form-control" id="email" aria-describedby="emailHelp" value={user.email}
+                                    onChange={e => setUser(oldUser => ({
+                                        ...oldUser, email: e.target.value
+                                    }))}
+                                />
+                            </div>
+                            <div className="col-12 col-lg-6 g-3 container">
+                                <label htmlFor="username" className="form-label">Name</label>
+                                <input type="text" className="form-control" id="username" value={user.name}
+                                    onChange={e => setUser(oldUser => ({
+                                        ...oldUser, name: e.target.value
+                                    }))}
+                                />
+                            </div>
+                            <div className="col-12 col-lg-6 g-3 container">
+                                <label htmlFor="phone" className="form-label">Phone address</label>
+                                <input type="tel" className="form-control" id="phone" value={user.phone_number}
+                                    onChange={e => setUser(oldUser => ({
+                                        ...oldUser, phone_number: e.target.value
+                                    }))}
+                                />
                             </div>
                         </div>
-                        <small className="text-muted mt-2">Click image to change</small>
-
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleImageSelect}
-                            className="d-none"
-                            accept="image/png, image/jpeg"
-                        />
-                    </div>
-                    <div className="row mb-3 mt-3 text-center">
-                        <div className="col-12 col-lg-6 g-3 container">
-                            <label htmlFor="email" className="form-label">Email address</label>
-                            <input type="email" className="form-control" id="email" aria-describedby="emailHelp" value={user.email}
-                                onChange={e => setUser(oldUser => ({
-                                    ...oldUser, email: e.target.value
-                                }))}
-                            />
-                        </div>
-                        <div className="col-12 col-lg-6 g-3 container">
-                            <label htmlFor="username" className="form-label">Name</label>
-                            <input type="text" className="form-control" id="username" value={user.name}
-                                onChange={e => setUser(oldUser => ({
-                                    ...oldUser, name: e.target.value
-                                }))}
-                            />
-                        </div>
-                        <div className="col-12 col-lg-6 g-3 container">
-                            <label htmlFor="phone" className="form-label">Phone address</label>
-                            <input type="tel" className="form-control" id="phone" value={user.phone_number}
-                                onChange={e => setUser(oldUser => ({
-                                    ...oldUser, phone_number: e.target.value
-                                }))}
-                            />
-                        </div>
-                    </div>
-                    <button type="submit" className="btn btn-primary" style={{ "maxWidth": "25vw", "minWidth": "150px" }}>Save profile</button>
-                </form>
-            )
-            }
-        </div >
+                        <button type="submit" className="btn btn-primary" style={{ "maxWidth": "25vw", "minWidth": "150px" }}>Save profile</button>
+                    </form>
+                )
+                }
+            </div >
+        </>
     )
 }
